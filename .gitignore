@@ -1,0 +1,14 @@
+# Ignore compiled Python files
+*.pyc
+__pycache__/
+
+# Ignore environment files
+.env
+venv/
+
+# Ignore logs and temporary files
+*.log
+tmp/
+
+# ignore data folder
+data/
