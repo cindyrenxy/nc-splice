@@ -1,2 +1,2 @@
-# 580.658
-Computing the Transcriptome class project.
+# EN.580.658 Class Project
+Splicing is a critical post-transcriptional process in metazoans that contributes to proteomic diversity and cellular function. While most splicing events follow the canonical GT-AG motif, non-canonical splicing events have been observed and may have important biological implications. This project aims to systematically identify and characterize non-canonical splicing events in MANE transcripts using GENCODE annotations.
