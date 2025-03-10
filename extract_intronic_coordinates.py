@@ -1,0 +1,30 @@
+import pandas as pd
+import numpy as np
+
+file = "data/mane.v42.gtf"
+
+df = pd.read_csv(file, sep='\t', header=None)
+df.columns = ["seqname", "source", "feature", "start", "end", "score", "strand", "frame", "attribute"]
+
+# extract transcript id and exon number
+df.drop(columns=["source", "feature", "score", "frame"])
+df["transcript_id"] = df["attribute"].str.extract(r'transcript_id "(.*?)";')
+
+# extract next exon information
+df = df.sort_values(by=["transcript_id", "start"])
+df["next_transcript_id"] = df["transcript_id"].shift(-1)
+df["next_start"] = df["start"].shift(-1)
+
+# extract splice donor and acceptor pairs by tracking the start coordinate of each donor-acceptor pair
+df["donor_start"] = np.where(df["transcript_id"] != df["next_transcript_id"], np.nan, df["end"] + 1)
+df["acceptor_start"] = np.where(df["transcript_id"] != df["next_transcript_id"], np.nan, df["next_start"] - 2)
+
+# swap donor-acceptor start coordinates if on the reverse strand
+mask = df["strand"] == "-"
+df.loc[mask, ["donor_start", "acceptor_start"]] = df.loc[mask, ["acceptor_start", "donor_start"]].values
+
+# extract splice pairs
+splice_pairs = df[["seqname", "strand", "donor_start", "acceptor_start", "transcript_id"]]
+splice_pairs.dropna(subset=["donor_start", "acceptor_start"], inplace=True)
+splice_pairs.sort_values(by=["seqname", "donor_start", "acceptor_start"], inplace=True)
+splice_pairs.to_csv("splice_coords.mane.v42.csv", sep='\t', index=False)
