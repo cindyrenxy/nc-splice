@@ -7,7 +7,7 @@ ref_genome = SeqIO.to_dict(SeqIO.parse("data/gencode_v42/GRCh38.p13.genome.fa", 
 # read donor-acceptor coordinates and extract sequences
 with open("splice_coords.mane.v42.bed") as f, open("splice_sites.mane.v42.csv", "w") as out_f:
     next(f) # skip the header line
-    out_f.write("chrom\tstrand\tdonor\tacceptor\ttranscript_id\n")
+    out_f.write("chrom\tstrand\tdonor\tacceptor\tattribute\n")
     for line in f:
         chrom, strand, donor_start, donor_end, acceptor_start, acceptor_end, transcript_id = line.strip().split("\t")
         
@@ -19,8 +19,9 @@ with open("splice_coords.mane.v42.bed") as f, open("splice_sites.mane.v42.csv", 
 
         if strand == '-':
             donor_seq, acceptor_seq = donor_seq.reverse_complement(), acceptor_seq.reverse_complement()
-
-        out_f.write(f"{chrom}\t{strand}\t{donor_seq}\t{acceptor_seq}\t{transcript_id}\n")
+        
+        attribute = f"transcript_id \"{transcript_id}\"; donor_start \"{donor_start}\"; donor_end \"{donor_end}\"; acceptor_start \"{acceptor_start}\"; acceptor_end \"{acceptor_end}\""
+        out_f.write(f"{chrom}\t{strand}\t{donor_seq}\t{acceptor_seq}\t{attribute}\n")
 
 
 
