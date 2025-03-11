@@ -6,7 +6,7 @@ file = "data/mane.v42.gtf"
 df = pd.read_csv(file, sep='\t', header=None)
 df.columns = ["seqname", "source", "feature", "start", "end", "score", "strand", "frame", "attribute"]
 
-# extract transcript id and exon number
+# extract transcript_id
 df.drop(columns=["source", "feature", "score", "frame"])
 df["transcript_id"] = df["attribute"].str.extract(r'transcript_id "(.*?)";')
 
@@ -23,8 +23,14 @@ df["acceptor_start"] = np.where(df["transcript_id"] != df["next_transcript_id"],
 mask = df["strand"] == "-"
 df.loc[mask, ["donor_start", "acceptor_start"]] = df.loc[mask, ["acceptor_start", "donor_start"]].values
 
+# add donor and acceptor end coordinates, exclusive
+df["donor_end"] = np.where(df["donor_start"].isna(), np.nan, df["donor_start"] + 2)
+df["acceptor_end"] = np.where(df["acceptor_start"].isna(), np.nan, df["acceptor_start"] + 2)
+
 # extract splice pairs
-splice_pairs = df[["seqname", "strand", "donor_start", "acceptor_start", "transcript_id"]]
-splice_pairs.dropna(subset=["donor_start", "acceptor_start"], inplace=True)
-splice_pairs.sort_values(by=["seqname", "donor_start", "acceptor_start"], inplace=True)
-splice_pairs.to_csv("splice_coords.mane.v42.csv", sep='\t', index=False)
+splice_pairs = df[["seqname", "strand", "donor_start", "donor_end", "acceptor_start", "acceptor_end", "transcript_id"]]
+splice_pairs = splice_pairs.dropna(subset=["donor_start", "acceptor_start", "donor_end", "acceptor_end"])
+splice_pairs[["donor_start", "donor_end", "acceptor_start", "acceptor_end"]] = splice_pairs[["donor_start", "donor_end", "acceptor_start", "acceptor_end"]].astype("int") # convert coordinates to int
+splice_pairs.sort_values(by=["seqname", "donor_start", "acceptor_start"], inplace=True) # sort splice pairs
+
+splice_pairs.to_csv("splice_coords.mane.v42.bed", sep='\t', index=False)
