@@ -12,3 +12,7 @@ tmp/
 
 # ignore data folder
 data/
+
+# ignore binary files
+tiebrush
+tiecov
