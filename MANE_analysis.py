@@ -30,7 +30,6 @@ if __name__ == "__main__":
   result_v37.to_csv("data/gencode_v37/splice_pair_analysis.csv", sep='\t', index=False)
   result_v42.to_csv("data/gencode_v42/splice_pair_analysis.csv", sep='\t', index=False)
 
-
   # plot the results
   # create subplots
   fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(15, 6), sharey=True)
