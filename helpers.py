@@ -86,14 +86,17 @@ def plot(result, ax, title):
   legend_colors = ['tab:orange', 'tab:blue']
   handles = [plt.Rectangle((0, 0), 1, 1, color=color) for color in legend_colors]
 
+  # format the frequency values to 4 decimal places
+  formatted_freq = [f'{x:.4f}' for x in result["freq"]]
+
   # plot
-  bars = ax.bar(result["donor-acceptor"], result["count"], color=colors)
-  ax.bar_label(bars, label=result["count"], label_type="edge")
+  bars = ax.bar(result["donor-acceptor"], result["freq"], color=colors)
+  ax.bar_label(bars, label=formatted_freq, label_type="edge")
   ax.set_title(title, fontsize=12)
 
   # format axes
   ax.set_xlabel("Donor-Acceptor Pair", fontsize=12)
-  ax.set_ylabel("Number of Occurrences", fontsize=12)
+  ax.set_ylabel("Frequency", fontsize=12)
   ax.set_yscale('log')  # log scale for better visualization
   ax.tick_params(axis='x', rotation=45)  # rotate x-axis labels for readability
 

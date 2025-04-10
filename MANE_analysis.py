@@ -41,5 +41,5 @@ if __name__ == "__main__":
 
   # adjust layout to prevent overlap
   plt.tight_layout(rect=[0, 0, 1, 0.95])  # leaves space for the legend and title
-  plt.show()
+  plt.savefig("figures/MANE_analysis.png", dpi=300)
 
