@@ -98,13 +98,3 @@ def plot(result, ax, title):
   ax.tick_params(axis='x', rotation=45)  # rotate x-axis labels for readability
 
   return ax
-
-  # # add a single legend to the figure at the top
-  # fig.legend(handles, legend_labels, loc="upper center", bbox_to_anchor=(0.5, 0.93), ncol=2, fontsize=12)
-
-  # # add a global title
-  # fig.suptitle("Splicing Events in MANE Transcripts", fontsize=14, fontweight="bold")
-
-  # # adjust layout to prevent overlap
-  # plt.tight_layout(rect=[0, 0, 1, 0.95])  # leaves space for the legend and title
-  # plt.show()
