@@ -1,5 +1,9 @@
 #!/bin/bash
 
+# This script aligns RNA-seq reads from Geuvadis cohort to the human reference 
+# genome GRch38.p13 using HISAT2 and outputs the results in SAM format. 
+# It processes multiple samples in parallel to speed up the alignment.
+
 # define sample numbers
 samples=(23 25 28 30 31 33 34 35 36 37 40 42 44 57 60 66 78)
 

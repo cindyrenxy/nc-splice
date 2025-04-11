@@ -1,5 +1,9 @@
 #!/bin/bash
 
+# This script extracts splicing junctions and coverage from sorted BAM files using TieBrush and TieCov.
+# It processes multiple samples in parallel to speed up the extraction.
+# It assumes that the BAM files are already sorted and indexed.
+
 # default mode
 mkdir -p data/default
 ./tiebrush -o data/default/merged_default.bam data/bam_list.txt
