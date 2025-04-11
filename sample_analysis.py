@@ -51,29 +51,47 @@ def data_processing(file):
   return result
 
 if __name__ == "__main__":
-  if not (os.path.exists("data/default/splice_pair_analysis.csv") and os.path.exists("data/edge_matching/splice_pair_analysis.csv")):
+  # if not (os.path.exists("data/default/splice_pair_analysis.csv") and os.path.exists("data/edge_matching/splice_pair_analysis.csv")):
+  #   # default and edge matching files
+  #   default_cov_files = ["data/default/out.junctions.bed", "data/gencode_v37/GRCh38.p13.genome.fa", "data/default/splice_pair_seqs.txt"]
+  #   em_cov_files = ["data/edge_matching/out.junctions.bed", "data/gencode_v37/GRCh38.p13.genome.fa", "data/edge_matching/splice_pair_seqs.txt"]
+
+  #   # extract donor-acceptor sequences
+  #   extract_pair_seqs(default_cov_files)
+  #   extract_pair_seqs(em_cov_files)
+
+  #   default_result = data_processing("data/default/splice_pair_seqs.txt")
+  #   em_result = data_processing("data/edge_matching/splice_pair_seqs.txt")
+
+  #   default_result.to_csv("data/default/splice_pair_analysis.csv", sep='\t', index=False)
+  #   em_result.to_csv("data/edge_matching/splice_pair_analysis.csv", sep='\t', index=False)
+  # else:
+  #   default_result = pd.read_csv("data/default/splice_pair_analysis.csv", sep='\t')
+  #   em_result = pd.read_csv("data/edge_matching/splice_pair_analysis.csv", sep='\t')
+
+  if not (os.path.exists("data/default/filtered_splice_pair_analysis.csv") and os.path.exists("data/edge_matching/filtered_splice_pair_analysis.csv")):
     # default and edge matching files
-    default_cov_files = ["data/default/out.junctions.bed", "data/gencode_v37/GRCh38.p13.genome.fa", "data/default/splice_pair_seqs.txt"]
-    em_cov_files = ["data/edge_matching/out.junctions.bed", "data/gencode_v37/GRCh38.p13.genome.fa", "data/edge_matching/splice_pair_seqs.txt"]
+    default_cov_files = ["data/default/filtered.out.junctions.bed", "data/gencode_v37/GRCh38.p13.genome.fa", "data/default/filtered_splice_pair_seqs.txt"]
+    em_cov_files = ["data/edge_matching/filtered.out.junctions.bed", "data/gencode_v37/GRCh38.p13.genome.fa", "data/edge_matching/filtered_splice_pair_seqs.txt"]
 
     # extract donor-acceptor sequences
     extract_pair_seqs(default_cov_files)
     extract_pair_seqs(em_cov_files)
 
-    default_result = data_processing("data/default/splice_pair_seqs.txt")
-    em_result = data_processing("data/edge_matching/splice_pair_seqs.txt")
+    default_result = data_processing("data/default/filtered_splice_pair_seqs.txt")
+    em_result = data_processing("data/edge_matching/filtered_splice_pair_seqs.txt")
 
-    default_result.to_csv("data/default/splice_pair_analysis.csv", sep='\t', index=False)
-    em_result.to_csv("data/edge_matching/splice_pair_analysis.csv", sep='\t', index=False)
+    default_result.to_csv("data/default/filtered_splice_pair_analysis.csv", sep='\t', index=False)
+    em_result.to_csv("data/edge_matching/filtered_splice_pair_analysis.csv", sep='\t', index=False)
   else:
-    default_result = pd.read_csv("data/default/splice_pair_analysis.csv", sep='\t')
-    em_result = pd.read_csv("data/edge_matching/splice_pair_analysis.csv", sep='\t')
+    default_result = pd.read_csv("data/default/filtered_splice_pair_analysis.csv", sep='\t')
+    em_result = pd.read_csv("data/edge_matching/filtered_splice_pair_analysis.csv", sep='\t')
 
   default_top13 = default_result.head(13)
   em_top13 = em_result.head(13)
   # plot the results
   fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(15, 6), sharey=True)
-  ax1 = plot(default_top13, ax1, "Tiecov Default Tiecov")
+  ax1 = plot(default_top13, ax1, "Tiecov Default Mode")
   ax2 = plot(em_top13, ax2, "Tiecov Edge Matching Mode")
   
   # add a global title
@@ -81,5 +99,5 @@ if __name__ == "__main__":
 
   # adjust layout to prevent overlap
   fig.tight_layout(rect=[0, 0, 1, 0.95])  # leaves space for the legend and title
-  fig.savefig('figures/sample_analysis.png')
+  fig.savefig('figures/filtered_sample_analysis.png', dpi=300)
   plt.show()
