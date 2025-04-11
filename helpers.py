@@ -68,15 +68,12 @@ def data_processing(file):
 
   result = df["donor-acceptor"].value_counts().reset_index() # convert result to a new dataframe
   result.columns = ["donor-acceptor", "count"]
-  result["freq"] = result["count"] / result["count"].sum() # calculate the frequency
+  result["freq"] = result["count"] / result["count"].sum() * 100 # calculate the frequency in %
 
   return result
 
 def plot(result, ax, title):
-  canonical_pairs = ["GT-AG", "GC-AG", "AT-AG"] # define canonical pairs
-
-  # create subplots
-  fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(15, 6), sharey=True)
+  canonical_pairs = ["GT-AG", "GC-AG", "AT-AC"] # define canonical pairs
 
   # define colors
   colors = ['tab:orange' if pair in canonical_pairs else 'tab:blue' for pair in result["donor-acceptor"]]
@@ -86,12 +83,9 @@ def plot(result, ax, title):
   legend_colors = ['tab:orange', 'tab:blue']
   handles = [plt.Rectangle((0, 0), 1, 1, color=color) for color in legend_colors]
 
-  # format the frequency values to 4 decimal places
-  formatted_freq = [f'{x:.4f}' for x in result["freq"]]
-
   # plot
   bars = ax.bar(result["donor-acceptor"], result["freq"], color=colors)
-  ax.bar_label(bars, label=formatted_freq, label_type="edge")
+  ax.bar_label(bars, label=result["freq"], label_type="edge", fontsize=8,fmt='%.3f%%')
   ax.set_title(title, fontsize=12)
 
   # format axes
@@ -99,5 +93,12 @@ def plot(result, ax, title):
   ax.set_ylabel("Frequency", fontsize=12)
   ax.set_yscale('log')  # log scale for better visualization
   ax.tick_params(axis='x', rotation=45)  # rotate x-axis labels for readability
+
+  # add legend
+  ax.legend(handles, legend_labels, title="Splice Type", loc="best", fontsize=10)
+
+  # # add grid lines
+  # ax.grid(True)
+  # ax.set_axisbelow(True)  # grid lines below the bars
 
   return ax
