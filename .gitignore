@@ -16,3 +16,6 @@ data/
 # ignore binary files
 tiebrush
 tiecov
+
+# ignore macOS system files
+.DS_Store
