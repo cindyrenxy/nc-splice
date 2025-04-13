@@ -35,16 +35,23 @@ if __name__ == "__main__":
     result_v37 = pd.read_csv("data/gencode_v37/splice_pair_analysis.csv", sep='\t')
     result_v42 = pd.read_csv("data/gencode_v42/splice_pair_analysis.csv", sep='\t')
   
-  # plot the results
-  fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(15, 6), sharey=True)
+  # plot gencode v37
+  fig1, ax1 = plt.subplots()
   ax1 = plot(result_v37, ax1, "GENCODE v37")
+
+  # plot gencode v42
+  fig2, ax2 = plt.subplots()
   ax2 = plot(result_v42, ax2, "GENCODE v42")
   
   # add a global title
-  fig.suptitle("Splicing Events in MANE Transcripts", fontsize=14, fontweight="bold")
+  fig1.suptitle("Splicing Events in MANE Transcripts", fontsize=14, fontweight="bold")
+  fig2.suptitle("Splicing Events in MANE Transcripts", fontsize=14, fontweight="bold")
 
   # adjust layout to prevent overlap
-  fig.tight_layout(rect=[0, 0, 1, 0.95])  # leaves space for the legend and title
-  fig.savefig("figures/MANE_analysis.png", dpi=300)
+  fig1.tight_layout()
+  fig1.savefig("figures/GENCODE_V37.png", dpi=300)
+
+  fig2.tight_layout()
+  fig2.savefig("figures/GENCODE_V42.png", dpi=300)
   plt.show()
 
