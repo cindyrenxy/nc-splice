@@ -26,8 +26,8 @@ def extract_pair_coordinates(file):
   df.loc[mask, ["donor_start", "acceptor_start"]] = df.loc[mask, ["acceptor_start", "donor_start"]].values
 
   # add donor and acceptor end coordinates, exclusive
-  df["donor_end"] = np.where(df["donor_start"].isna(), np.nan, df["donor_start"] + 2)
-  df["acceptor_end"] = np.where(df["acceptor_start"].isna(), np.nan, df["acceptor_start"] + 2)
+  df["donor_end"] = np.where(df["donor_start"].isna(), np.nan, df["donor_start"] + 2) # use exclusive end coordiante
+  df["acceptor_end"] = np.where(df["acceptor_start"].isna(), np.nan, df["acceptor_start"] + 2) # use exlusive end coordinate
 
   # extract splice pairs
   splice_pairs = df[["seqname", "strand", "donor_start", "donor_end", "acceptor_start", "acceptor_end", "transcript_id"]]
