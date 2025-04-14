@@ -36,7 +36,7 @@ if __name__ == "__main__":
     result_v42 = pd.read_csv("data/gencode_v42/splice_pair_analysis.csv", sep='\t')
   
   # plot gencode v37
-  fig1, ax1 = plt.subplots(figsize=(8, 6))
+  fig1, ax1 = plt.subplots()
   ax1 = plot(result_v37, ax1, "GENCODE v37")
 
   # plot gencode v42
