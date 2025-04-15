@@ -40,7 +40,7 @@ if __name__ == "__main__":
   ax1 = plot(result_v37, ax1, "GENCODE v37")
 
   # plot gencode v42
-  fig2, ax2 = plt.subplots()
+  fig2, ax2 = plt.subplots(figsize=(8, 6))
   ax2 = plot(result_v42, ax2, "GENCODE v42")
   
   # add a global title
