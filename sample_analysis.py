@@ -71,60 +71,98 @@ def heatmap(data, title):
 
   return fig
 
-
-if __name__ == "__main__":
-  if not (os.path.exists("data/default/filtered_splice_pair_analysis.csv") and os.path.exists("data/edge_matching/filtered_splice_pair_analysis.csv")):
+# extract the donor-acceptor sequence using Tiecov junction coordinates
+def read_analysis_result(default_dir, em_dir):
+  ref = "data/gencode_v37/GRCh38.p13.genome.fa"
+  if not (os.path.exists(os.path.join(default_dir, "filtered_splice_pair_analysis.csv")) and os.path.exists(os.path.join(em_dir, "filtered_splice_pair_analysis.csv"))):
     # default and edge matching files
-    default_cov_files = ["data/default/filtered.out.junctions.bed", "data/gencode_v37/GRCh38.p13.genome.fa", "data/default/filtered_splice_pair_seqs.txt"]
-    em_cov_files = ["data/edge_matching/filtered.out.junctions.bed", "data/gencode_v37/GRCh38.p13.genome.fa", "data/edge_matching/filtered_splice_pair_seqs.txt"]
+    default_cov_files = [os.path.join(default_dir, "filtered.out.junctions.bed"), ref, os.path.join(default_dir, "filtered_splice_pair_seqs.txt")]
+    em_cov_files = [os.path.join(em_dir, "filtered.out.junctions.bed"), ref, os.path.join(em_dir, "filtered_splice_pair_seqs.txt")]
 
     # extract donor-acceptor sequences
     extract_pair_seqs(default_cov_files)
     extract_pair_seqs(em_cov_files)
 
-    default_result = data_processing("data/default/filtered_splice_pair_seqs.txt")
-    em_result = data_processing("data/edge_matching/filtered_splice_pair_seqs.txt")
+    default_result = data_processing(os.path.join(em_dir, "filtered_splice_pair_seqs.txt"))
+    em_result = data_processing(os.path.join(em_dir, "filtered_splice_pair_seqs.txt"))
 
-    default_result.to_csv("data/default/filtered_splice_pair_analysis.csv", sep='\t', index=False)
-    em_result.to_csv("data/edge_matching/filtered_splice_pair_analysis.csv", sep='\t', index=False)
+    default_result.to_csv(os.path.join(default_dir, "filtered_splice_pair_analysis.csv"), sep='\t', index=False)
+    em_result.to_csv(os.path.join(em_dir, "filtered_splice_pair_analysis.csv"), sep='\t', index=False)
   else:
-    default_result = pd.read_csv("data/default/filtered_splice_pair_analysis.csv", sep='\t')
-    em_result = pd.read_csv("data/edge_matching/filtered_splice_pair_analysis.csv", sep='\t')
+    default_result = pd.read_csv(os.path.join(default_dir, "filtered_splice_pair_analysis.csv"), sep='\t')
+    em_result = pd.read_csv(os.path.join(em_dir, "filtered_splice_pair_analysis.csv"), sep='\t')
 
-  # generate a heat map of donor-acceptor frequency
-  default_result[["donor", "acceptor"]] = default_result['donor-acceptor'].str.split('-', expand=True)
-  em_result[["donor", "acceptor"]] = em_result['donor-acceptor'].str.split('-', expand=True)
+    return default_result, em_result
 
-  fig3 = heatmap(default_result, "Default Mode")
-  fig4 = heatmap(em_result, "Edge Matching Mode")
-  fig3.savefig('figures/filtered_sample_heatmap_default.png', dpi=300)
-  fig4.savefig('figures/filtered_sample_heatmap_em.png', dpi=300)
-
+# select donor-acceptor pair that are found in MANE annotation
+def select_mane_type(default_dir, em_dir, default_result, em_result):
   # read donor-acceptor pairs from MANE
   mane_junctions = pd.read_csv("data/gencode_v37/splice_pair_analysis.csv", sep='\t')
 
   # select donor-acceptor pairs that are present in the MANE junctions, and sort by count
   default_selected = default_result[default_result["donor-acceptor"].isin(mane_junctions["donor-acceptor"])]
-  em_selected = em_result[em_result["donor-acceptor"].isin(mane_junctions["donor-acceptor"])]
   default_selected = default_selected.sort_values(by="count", ascending=False)
-  default_selected.to_csv("data/default/filtered_splice_pair_selected.csv", sep='\t', index=False) # save data
+  default_selected.to_csv(os.path.join(default_dir, "filtered_splice_pair_selected.csv"), sep='\t', index=False) # save data
+  
+  em_selected = em_result[em_result["donor-acceptor"].isin(mane_junctions["donor-acceptor"])]
   em_selected = em_selected.sort_values(by="count", ascending=False)
-  em_selected.to_csv("data/edge_matching/filtered_splice_pair_selected.csv", sep='\t', index=False) # save data
+  em_selected.to_csv(os.path.join(em_dir, "filtered_splice_pair_selected.csv"), sep='\t', index=False) # save data
+
+  return default_selected, em_selected
+
+if __name__ == "__main__":
+  default_dir = "data/default"
+  em_dir = "data/edge_matching"
+  default_no_ref_dir = "data/no_ref/default"
+  em_no_ref_dir = "data/no_ref/default"
+  default_result, em_result = read_analysis_result(default_dir, em_dir)
+  default_no_ref_result, em_no_ref_result = read_analysis_result(default_no_ref_dir, em_no_ref_dir)
+  
+  # generate a heat map of donor-acceptor frequency
+  default_result[["donor", "acceptor"]] = default_result['donor-acceptor'].str.split('-', expand=True)
+  em_result[["donor", "acceptor"]] = em_result['donor-acceptor'].str.split('-', expand=True)
+  default_no_ref_result[["donor", "acceptor"]] = default_result['donor-acceptor'].str.split('-', expand=True)
+  em_no_ref_result[["donor", "acceptor"]] = em_result['donor-acceptor'].str.split('-', expand=True)
+
+  fig = heatmap(default_result, "Default Mode")
+  fig.savefig('figures/filtered_sample_heatmap_default.png', dpi=300)
+  fig = heatmap(em_result, "Edge Matching Mode")
+  fig.savefig('figures/filtered_sample_heatmap_em.png', dpi=300)
+
+  fig = heatmap(default_no_ref_result, "Default Mode")
+  fig.savefig('figures/filtered_sample_heatmap_default_no_ref.png', dpi=300)
+  fig = heatmap(em_no_ref_result, "Edge Matching Mode")
+  fig.savefig('figures/filtered_sample_heatmap_em_no_ref.png', dpi=300)
+
+  # select donor-acceptor pair sequences that are found in MANE annotation, and sort by count
+  default_selected, em_selected = select_mane_type(default_dir, em_dir, default_result, em_result)
+  default_no_ref_selected, em_no_ref_selected = select_mane_type(default_no_ref_dir, em_no_ref_dir, default_no_ref_result, em_no_ref_result)
   
   # plot the results
-  fig1, ax1 = plt.subplots()
-  ax1 = plot(default_selected, ax1, "Tiecov Default Mode")
+  fig, ax = plt.subplots()
+  ax = plot(default_selected, ax, "Tiecov default mode, aligned with reference annotation")
+  fig.suptitle("Splicing Events in RNA-seq data", fontsize=14, fontweight="bold")
+  fig.tight_layout()
+  fig.savefig('figures/filtered_sample_analysis_default.png', dpi=300)
 
-  fig2,ax2 = plt.subplots()
-  ax2 = plot(em_selected, ax2, "Tiecov Edge Matching Mode")
-  
-  # add a global title
-  fig1.suptitle("Splicing Events in RNA-seq data", fontsize=14, fontweight="bold")
-  fig2.suptitle("Splicing Events in RNA-seq data", fontsize=14, fontweight="bold")
+  fig,ax = plt.subplots()
+  ax = plot(em_selected, ax, "Tiecov Edge matching mode, aligned with reference annotation")
+  fig.suptitle("Splicing Events in RNA-seq data", fontsize=14, fontweight="bold")
+  fig.tight_layout()
+  fig.savefig('figures/filtered_sample_analysis_em.png', dpi=300)
 
-  # adjust layout to prevent overlap
-  fig1.tight_layout()
-  fig1.savefig('figures/filtered_sample_analysis_default.png', dpi=300)
-  fig2.tight_layout()
-  fig2.savefig('figures/filtered_sample_analysis_em.png', dpi=300)
+  fig, ax = plt.subplots()
+  ax = plot(default_selected, ax, "Tiecov default mode, aligned without reference annotation")
+  fig.suptitle("Splicing Events in RNA-seq data", fontsize=14, fontweight="bold")
+  fig.tight_layout()
+  fig.savefig('figures/filtered_sample_analysis_default_no_ref.png', dpi=300)
+
+  fig,ax = plt.subplots()
+  ax = plot(em_selected, ax, "Tiecov Edge matching mode, aligned without reference annotation")
+  fig.suptitle("Splicing Events in RNA-seq data", fontsize=14, fontweight="bold")
+  fig.tight_layout()
+  fig.savefig('figures/filtered_sample_analysis_em_no_ref.png', dpi=300)
+
+
+
   plt.show()
