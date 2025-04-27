@@ -168,5 +168,5 @@ if __name__ == "__main__":
   ax = plot(em_selected, ax, "Edge-matching mode, no reference")
   fig.tight_layout()
   fig.savefig('figures/filtered_sample_analysis_em_no_ref.png', dpi=300)
-  
+
   plt.show()
