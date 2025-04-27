@@ -58,11 +58,6 @@ samtools view -@ 8 -b -L data/gencode_v37/mane.v37.genes.bed data/no_ref/default
   -c data/no_ref/default/filtered.out.coverage.bedgraph \
   data/no_ref/default/filtered_merged_default.bam
 
-# ./tiecov -j data/no_ref/default/out.junctions.bed \
-#   -s data/no_ref/default/out.sample.bed \
-#   -c data/no_ref/default/out.coverage.bedgraph \
-#   data/no_ref/default/merged_default.bam
-
 
 # edge matching mode
 mkdir -p data/no_ref/edge_matching
@@ -75,9 +70,3 @@ samtools view -@ 8 -b -L data/gencode_v37/mane.v37.genes.bed data/no_ref/edge_ma
   -s data/no_ref/edge_matching/filtered.out.sample.bed \
   -c data/no_ref/edge_matching/filtered.out.coverage.bedgraph \
   data/no_ref/edge_matching/filtered_merged.bam 
-
-# extract junctions and coverage from the merged bam file
-# ./tiecov -j data/no_ref/edge_matching/out.junctions.bed \
-#   -s data/no_ref/edge_matching/out.sample.bed \
-#   -c data/no_ref/edge_matching/out.coverage.bedgraph \
-#   data/no_ref/edge_matching/merged.bam 
