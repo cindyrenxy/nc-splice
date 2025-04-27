@@ -15,7 +15,6 @@ def extract_validated_junctions(mane_pairs, em_dir):
   df = df[df["donor-acceptor"].isin(mane_pairs)]
 
   df_selected = df[["donor-acceptor", "count"]]
-  df_selected.to_csv("test.csv", sep='\t', index=False)
   fig, ax = plt.subplots()
   sns.boxplot(x=df_selected["donor-acceptor"], y=df_selected["count"])
   ax.set_xlabel("Donor-acceptor dinucleotides")
@@ -34,10 +33,10 @@ if __name__ == "__main__":
   mane_pairs = mane_pairs[~mane_pairs.isin(["GT-AG", "GC-AG", "AT-AC"])]
 
   fig = extract_validated_junctions(mane_pairs, "data/edge_matching")
-  # fig.savefig("figures/non_canonical_distribution.png", dpi=300)
+  fig.savefig("figures/non_canonical_distribution.png", dpi=300)
 
   fig = extract_validated_junctions(mane_pairs, "data/no_ref/edge_matching")
-  # fig.savefig("figures/non_canonical_distribution_no_ref.png", dpi=300)
+  fig.savefig("figures/non_canonical_distribution_no_ref.png", dpi=300)
   plt.show()
 
 

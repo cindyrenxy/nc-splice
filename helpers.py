@@ -85,17 +85,18 @@ def plot(result, ax, title):
 
   # plot
   bars = ax.bar(result["donor-acceptor"], result["freq"], color=colors)
-  ax.bar_label(bars, label=result["freq"], label_type="edge", fontsize=8,fmt='%.3f%%')
-  ax.set_title(title, fontsize=12)
+  labels = [f"{x:.3f}%" if x >= 0.01 else "<.01%" for x in result["freq"]]
+  ax.bar_label(bars, labels=labels, label_type="edge", fontsize=8)#, fmt='%.3f%%')
+  ax.set_title(title)
 
   # format axes
-  ax.set_xlabel("Donor-Acceptor Pair", fontsize=12)
-  ax.set_ylabel("Frequency", fontsize=12)
+  ax.set_xlabel("Donor-Acceptor Pair")
+  ax.set_ylabel("Frequency")
   ax.set_yscale('log')  # log scale for better visualization
   ax.tick_params(axis='x', rotation=45)  # rotate x-axis labels for readability
 
   # add legend
-  ax.legend(handles, legend_labels, title="Splice Type", loc="best", fontsize=10)
+  ax.legend(handles, legend_labels, title="Splice Type", loc="best")
 
   # # add grid lines
   # ax.grid(True)
