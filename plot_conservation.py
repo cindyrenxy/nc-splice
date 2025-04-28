@@ -16,7 +16,7 @@ plt.rc('figure', titlesize=16)  # fontsize of the figure title
 
 
 def data_processing(file):
-  score = pd.read_csv(file, sep='\t', skiprows=1, header=None)
+  score = pd.read_csv(file, sep='\t', header=None)
   score.columns = ["qseqid", "sseqid", "pident", "length", "mismatch", "gapopen", "qstart", "qend", "sstart", "send", "evalue", "bitscore"]
   score[["junction_id", "type", "coords"]] = score["qseqid"].str.extract(r'(junction\d+)_(\w+)::(.+)')
   selected = score[["junction_id", "type", "coords", "evalue"]]
@@ -35,8 +35,9 @@ def plot_conservation_multi_species(input_dir):
   chimp_selected["junction_id"] = chimp_selected["junction_id"].astype("category")
   mouse_selected["junction_id"] = mouse_selected["junction_id"].astype("category")
 
-  suffix = "_no_ref" if "no_ref" in em_dir else ""
-  subtitle = "Edge-matching mode, no reference" if "no_ref" in em_dir else "Edge-matching mode, with reference"
+  suffix = "_no_ref" if "no_ref" in input_dir else ""
+  subtitle = "Edge-matching mode, no reference" if "no_ref" in input_dir else "Edge-matching mode, with reference"
+
 
   # plot for chimp conservation
   fig, ax = plt.subplots(figsize=(12, 6))
