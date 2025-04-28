@@ -8,6 +8,14 @@ import os
 ## in MANE annotation (GENCODEv37).
 ## A box plot is generated to visualize the splice pair dinucleotide vs. count.
 
+plt.rc('font', size=12)          # controls default text sizes
+plt.rc('axes', titlesize=16)     # fontsize of the axes title
+plt.rc('axes', labelsize=16)    # fontsize of the x and y labels
+plt.rc('xtick', labelsize=14)    # fontsize of the tick labels
+plt.rc('ytick', labelsize=14)    # fontsize of the tick labels
+plt.rc('legend')  # legend fontsize
+plt.rc('figure', titlesize=16)  # fontsize of the figure title
+
 def extract_validated_junctions(mane_pairs, em_dir):
   # select junctions that are confirmed with MANE
   df = pd.read_csv(os.path.join(em_dir, "filtered_splice_pair_seqs.txt"), sep="\t")
