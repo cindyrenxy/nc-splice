@@ -68,7 +68,7 @@ run_blast_comparison() {
     -bed "${input_dir}/conserved_jucntions.bed" \
     -fo "${input_dir}/conserved_junctions.fa" -name
 
-  mkdir -p "blastn/${output_dir}" # make a directory for blastn output
+  mkdir -p "data/blastn/${output_dir}" # make a directory for blastn output
 
   # run blastn against chimp genome
   blastn -query "${input_dir}/conserved_junctions.fa" \
@@ -76,12 +76,12 @@ run_blast_comparison() {
     -evalue 1e-5 \
     -outfmt 6 \
     -max_target_seqs 1 \
-    -out "blastn/${output_dir}/chimp_blast_results.tsv"
+    -out "data/blastn/${output_dir}/chimp_blast_results.tsv"
   
   # view per base alignment result
   blastn -query "${input_dir}/conserved_junctions.fa" \
     -db data/chimp_db/chimp_db \
-    -out "blastn/${output_dir}/chimp_detailed_alignment.txt" \
+    -out "data/blastn/${output_dir}/chimp_detailed_alignment.txt" \
     -outfmt 0
 
   echo "Finished BLASTN for chimp!"
@@ -92,15 +92,15 @@ run_blast_comparison() {
   -evalue 1e-5 \
   -outfmt 6 \
   -max_target_seqs 1 \
-  -out "blastn/${output_dir}/mouse_blast_results.tsv"
+  -out "data/blastn/${output_dir}/mouse_blast_results.tsv"
 
   # view per base alignment result
   blastn -query "${input_dir}/conserved_junctions.fa" \
     -db data/mouse_db/mouse_db \
-    -out "blastn/${output_dir}/mouse_detailed_alignment.txt" \
+    -out "data/blastn/${output_dir}/mouse_detailed_alignment.txt" \
     -outfmt 0
   
-  echo "Finished BLASTN for chimp!"
+  echo "Finished BLASTN for mouse!"
 }
 
 # =====================
