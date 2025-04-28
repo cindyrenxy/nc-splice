@@ -26,11 +26,60 @@ conda install numpy pandas biopython matplotlib seaborn
 
 ## Usage
 
-### Identification of MANE non-canonical splicing sites
-Run 
+### Identification of Non-Canonical Splice Sites in MANE Annotation
 
+1. **Extract MANE_Select annotation**
+   ```bash
+   ./extract_mane_exons.sh
+   ```
 
-### Validated splice site in MANE annotation by Geuvadis dataset
+2. **Analyze splice junction donor-acceptor dinucleotide pairs**
+   ```bash
+   python mane_analysis.py
+   ```
 
+---
 
-### Conservation of non-canonical splicing sites in other species
+### Validation of Splice Sites Using Geuvadis RNA-Seq Data
+
+1. **Align RNA-seq reads from 18 Geuvadis samples**  
+   Two alignment modes are available:
+   - Reference annotation-guided alignment:
+     ```bash
+     ./alignment.sh
+     ```
+   - Unguided alignment (no reference):
+     ```bash
+     ./alignment_no_ref.sh
+     ```
+
+2. **Extract splice junction information**
+   ```bash
+   ./sort.sh
+   ./extract_junctions.sh
+   ```
+
+3. **Analyze Geuvadis splice site distributions**
+   ```bash
+   python sample_analysis.py
+   ```
+
+4. **Analyze MANE donor-acceptor dinucleotide distribution**
+   ```bash
+   python non_canonical_type_distribution.py
+   ```
+
+5. **Identify validated donor-acceptor dinucleotides in Geuvadis data**
+   ```bash
+   python mane_validated_junction.py
+   ```
+
+---
+
+### Conservation Analysis of Non-Canonical Splice Sites Across Species
+
+1. **Visualize conservation of validated splice sites in chimpanzee and mouse**
+   ```bash
+   ./conserved_junction_analysis.sh
+   python plot_conservation.py
+   ```
