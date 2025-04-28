@@ -13,6 +13,7 @@ Splicing is a critical post-transcriptional process in metazoans that contribute
   - `seaborn`
 - External tools:
   - `HISAT2` (for RNA-seq read alignment)
+  -  `Samtools` (for sorting alignment files)
   - `Tiebrush` and `Tiecov` (for transcript assembly and junction validation)
   - `BLASTN` (from NCBI BLAST+ suite)
 
