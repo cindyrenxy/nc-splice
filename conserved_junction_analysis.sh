@@ -2,16 +2,6 @@
 
 genome_fasta="data/gencode_v37/GRCh38.p13.genome.fa"
 
-# # get the sequence (+/- 50 bp from the donor and acceptor site)
-# bedtools getfasta -fi $genome_fasta \
-#   -bed data/conserved_jucntions.bed \
-#   -fo conserved_junctions.fa -name
-
-# COMPARE COMSERVATION IN CHIMP
-# make database for chimp genome
-# mkdir -p data/chimp_db
-# makeblastdb -in data/ref_genome/mPanTro3-v2.0.fa -dbtype nucl -out data/chimp_db/chimp_db
-
 # make database for chimp genome if not present
 if [ -z "$(ls -A data/chimp_db 2>/dev/null)" ]; then
   echo "Database for chimp not found. Creating database..."
