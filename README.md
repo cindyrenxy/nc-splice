@@ -23,7 +23,6 @@ conda install numpy pandas biopython matplotlib seaborn
 ```
 
 
-
 ## Usage
 
 ### Identification of Non-Canonical Splice Sites in MANE Annotation
