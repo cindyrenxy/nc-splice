@@ -14,7 +14,6 @@ plt.rc('ytick', labelsize=14)    # fontsize of the tick labels
 plt.rc('legend')  # legend fontsize
 plt.rc('figure', titlesize=16)  # fontsize of the figure title
 
-
 def data_processing(file):
   score = pd.read_csv(file, sep='\t', header=None)
   score.columns = ["qseqid", "sseqid", "pident", "length", "mismatch", "gapopen", "qstart", "qend", "sstart", "send", "evalue", "bitscore"]
