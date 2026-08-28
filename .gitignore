@@ -10,11 +10,14 @@ venv/
 *.log
 tmp/
 
-# ignore data folder
+# ignore data folder (large reference genomes and FASTQs)
 data/
+!data/test/
 
-# ignore figures folder
+# ignore pipeline outputs
+results/
 figures/
+logs/
 
 # ignore binary files
 tiebrush
