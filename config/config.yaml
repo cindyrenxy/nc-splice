@@ -1,0 +1,30 @@
+# --- Run identity (change these to run a different annotation version) ---
+run_name: "v37"
+annotation_gtf: "data/refs/gencode.v37.annotation.gtf"
+
+# --- Samples (confirmed 17; do NOT add or remove without discussion) ---
+samples: [23, 25, 28, 30, 31, 33, 34, 35, 36, 37, 40, 42, 44, 57, 60, 66, 78]
+sample_prefix: "ERR1880"
+
+# --- Reference data paths (set for your machine / EC2 mount) ---
+genome_fasta: "data/refs/GRCh38.p13.genome.fa"
+chimp_fasta:  "data/refs/mPanTro3-v2.0.fa"
+mouse_fasta:  "data/refs/GRCm39.genome.fa"
+fastq_dir:    "/data/geuvadis/fastq"
+
+# --- Tool paths (override if not on PATH) ---
+tiebrush_bin:  "tiebrush"
+tiecov_bin:    "tiecov"
+parallel_jobs: 4
+
+# --- Biological parameters (do NOT change silently — see CLAUDE.md) ---
+min_junction_reads: 100
+flank_bp: 50
+blast_evalue: "1e-5"
+strong_conservation_threshold: "1e-40"
+moderate_conservation_threshold: "1e-10"
+
+# --- Output roots (derived from run_name at runtime; do not set manually) ---
+# results_dir  → results/{run_name}
+# figures_dir  → figures/{run_name}
+# logs_dir     → logs/{run_name}
