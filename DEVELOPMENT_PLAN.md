@@ -1,0 +1,723 @@
+# DEVELOPMENT_PLAN.md
+## nc-splice: Non-Canonical Splice Junction Discovery Pipeline
+
+**Branch:** all implementation work committed incrementally to `dev`; merge to `main` only when a phase is validated end-to-end.
+
+---
+
+## 1. Current-State Audit
+
+### 1.1 Current Directory Structure
+
+```
+nc-splice/                        # flat — everything at root level
+├── alignment.sh                  # HISAT2 alignment with reference annotation
+├── alignment_no_ref.sh           # HISAT2 alignment without reference (also builds index)
+├── sort.sh                       # SAM → sorted BAM (samtools + GNU parallel)
+├── filter.sh                     # partial/redundant tiecov extraction (mostly commented out)
+├── extract_junctions.sh          # tiebrush merge + samtools filter + tiecov (all 4 modes)
+├── extract_mane_exons.sh         # awk: extract MANE Select exons from GENCODE GTF
+├── extract_mane_genes.sh         # grep+awk: extract MANE gene BED coordinates
+├── conserved_junction_analysis.sh# makeblastdb + bedtools getfasta + blastn (chimp + mouse)
+├── helpers.py                    # shared functions (imported by mane_analysis, sample_analysis)
+├── mane_analysis.py              # MANE annotation splice pair classification (Fig 1)
+├── mane_non_canonical_type_distribution.py  # boxplot of non-canonical pair types
+├── mane_validated_junction.py    # match MANE coords to Geuvadis junctions (Fig 4)
+├── sample_analysis.py            # Geuvadis RNA-seq junction analysis + heatmaps (Fig 2, 3)
+├── flank_conserved_junction.py   # 100 bp flanking BED for BLASTN input
+├── plot_conservation.py          # BLASTN e-value bar plots (Fig 5)
+├── README.md
+└── .gitignore                    # ignores data/, figures/, tiebrush, tiecov binaries
+```
+
+No subdirectories; no config file; no environment specification; no master runner.
+
+---
+
+### 1.2 Current Workflow (raw inputs → final outputs)
+
+| Step | Script(s) | Inputs | Outputs |
+|------|-----------|--------|---------|
+| 1 | `extract_mane_exons.sh` | `data/gencode_v37/gencode.v37.annotation.gtf`, `data/gencode_v42/gencode.human.v42.annotation.gtf` | `data/gencode_v37/mane.v37.gtf`, `data/gencode_v42/mane.v42.gtf` |
+| 2 | `extract_mane_genes.sh` | `data/gencode_v37/gencode.v37.annotation.gtf` | `data/gencode_v37/mane.gene_ids.txt`, `data/gencode_v37/mane.v37.genes.bed` |
+| 3 | `mane_analysis.py` | `mane.v37.gtf`, `mane.v42.gtf`, `GRCh38.p13.genome.fa` | `splice_coords.mane.v37.bed`, `splice_sites.mane.v37.csv`, `splice_pair_analysis.csv`, `figures/GENCODE_V37.png`, `figures/GENCODE_V42.png` |
+| 4a | `alignment.sh` | FASTQ from 17 Geuvadis samples, pre-built HISAT2 index | `data/hisat_alignment/ERR1880*.sam` |
+| 4b | `alignment_no_ref.sh` | FASTQ, `GRCh38.p13.genome.fa` (builds index first) | `data/hisat2_index_no_ref/`, `data/hisat_alignment_no_ref/ERR1880*.sam` |
+| 5 | `sort.sh` | `data/hisat_alignment_no_ref/*.sam` (ref-guided path commented out) | `data/sorted_bam_no_ref/*.sorted.bam`, `sorted_bam_list_no_ref.txt` |
+| 6 | `extract_junctions.sh` | `data/bam_list.txt`, `data/sorted_bam_list_no_ref.txt`, `mane.v37.genes.bed` | merged BAMs, filtered BAMs, junction BED files for all 4 modes |
+| 7 | `sample_analysis.py` | junction BED files, `GRCh38.p13.genome.fa` | `filtered_splice_pair_seqs.txt`, `filtered_splice_pair_analysis.csv`, heatmap/bar figures |
+| 8 | `mane_non_canonical_type_distribution.py` | `splice_pair_analysis.csv`, `filtered_splice_pair_seqs.txt` | `figures/non_canonical_distribution*.png` |
+| 9 | `mane_validated_junction.py` | `filtered_splice_pair_seqs.txt`, `splice_sites.mane.v37.csv` | `data/edge_matching/conserved_non_canonical.csv`, `data/no_ref/edge_matching/conserved_non_canonical.csv`, violin plot figures |
+| 10 | `flank_conserved_junction.py` | `conserved_non_canonical.csv` | `conserved_jucntions.bed` (**typo**) |
+| 11 | `conserved_junction_analysis.sh` | `conserved_junctions.fa` (from bedtools getfasta on the BED above), chimp/mouse reference FAs | `data/blastn/em/chimp_blast_results.tsv`, `mouse_blast_results.tsv`, detail alignments |
+| 12 | `plot_conservation.py` | blastn TSV results | `figures/chimp_eval*.png`, `figures/mouse_eval*.png` |
+
+**Four analysis modes** (alignment × junction extraction):
+- default-mode + reference annotation
+- edge-matching-mode + reference annotation
+- default-mode + no reference
+- edge-matching-mode + no reference
+
+The paper focuses on edge-matching results, but all four modes are processed.
+
+---
+
+### 1.3 Script Dependencies
+
+```
+extract_mane_exons.sh ─────────────────────────────┐
+extract_mane_genes.sh ─────────────────────────────┤
+                                                    ▼
+                                            mane_analysis.py ──────────────────────┐
+                                              (uses helpers.py)                    │
+                                                                                   │
+alignment.sh ──────┐                                                               │
+alignment_no_ref.sh┤                                                               │
+                   ▼                                                               │
+                sort.sh ──────────────────────────────────────────────────────────┤
+                   │                                                               │
+                   ▼                                                               │
+           extract_junctions.sh                                                    │
+                   │                                                               │
+                   ▼                                                               ▼
+           sample_analysis.py ──────────────► mane_validated_junction.py ◄────────┘
+           (uses helpers.py)                          │
+                   │                                  │
+                   ▼                                  ▼
+   mane_non_canonical_type_distribution.py    flank_conserved_junction.py
+                                                      │
+                                                      ▼
+                                        conserved_junction_analysis.sh
+                                                      │
+                                                      ▼
+                                             plot_conservation.py
+```
+
+`helpers.py` is shared between `mane_analysis.py` and `sample_analysis.py`.
+
+---
+
+### 1.4 Hard-Coded Paths
+
+| Script | Hard-Coded Value | Problem |
+|--------|-----------------|---------|
+| `alignment.sh` | `/opt/ccb/data/Geuvadis/hg38c_hisat/hg38c_gencode.v37` | HPC-only HISAT2 index |
+| `alignment.sh` | `/opt/ccb/data/Geuvadis/data` | HPC-only FASTQ location |
+| `alignment_no_ref.sh` | `/opt/ccb/data/Geuvadis/data` | HPC-only FASTQ location |
+| `extract_junctions.sh` | `./tiebrush`, `./tiecov` | Binaries assumed in CWD |
+| `filter.sh` | `./tiecov` | Binary assumed in CWD |
+| `conserved_junction_analysis.sh` | `data/ref_genome/mPanTro3-v2.0.fa` | Local path to chimp genome |
+| `conserved_junction_analysis.sh` | `data/ref_genome/GRCm39.genome.fa` | Local path to mouse genome |
+| `sample_analysis.py` | `"data/gencode_v37/GRCh38.p13.genome.fa"` (inside function body) | Not parameterized |
+| All Python scripts | `data/gencode_v37/`, `data/gencode_v42/`, `data/edge_matching/`, etc. | Duplicated, non-configurable |
+| All Python scripts | `figures/` | Directory never created by any script |
+
+---
+
+### 1.5 HPC-Specific Assumptions
+
+- `/opt/ccb/data/` prefix — specific to Johns Hopkins CCB HPC cluster
+- GNU `parallel` for multi-sample alignment and SAM sorting — may not exist on EC2 (needs install)
+- `tiebrush` and `tiecov` binaries placed directly in the project CWD (gitignored); no install path documented
+- Implicitly assumes all tools (`hisat2`, `samtools`, `blastn`, `bedtools`, `makeblastdb`) are on `$PATH` with no version pins
+
+---
+
+### 1.6 Environment Assumptions
+
+No `environment.yml`, `requirements.txt`, or conda spec file exists. From README and imports:
+
+**Python packages:** `numpy`, `pandas`, `biopython`, `matplotlib`, `seaborn`  
+**External tools (no version pinned):** `hisat2`, `samtools`, `tiebrush`, `tiecov`, `blastn`/`makeblastdb`, `bedtools`, `parallel`
+
+---
+
+### 1.7 Duplicated or Obsolete Scripts
+
+| Script | Status | Reason |
+|--------|--------|--------|
+| `filter.sh` | **Largely obsolete** | All active commands also exist in `extract_junctions.sh`; reference-mode commands are commented out; the two uncommented `samtools view` lines are a subset of `extract_junctions.sh` |
+| `sort.sh` | **Partial** | The reference-guided alignment sort path is commented out; only no-ref mode is active |
+| `alignment.sh` vs `alignment_no_ref.sh` | Near-duplicate logic | Differ only in index path and output directory; could be unified into one parameterized script |
+
+---
+
+### 1.8 Unclear Input/Output Conventions
+
+- `extract_junctions.sh` requires `data/bam_list.txt` (list of sorted BAM paths for reference-guided alignment) — **this file is not generated by any script in the repository**. It must have been created manually on HPC.
+- `sorted_bam_list_no_ref.txt` is written by `sort.sh` but to the wrong relative path (project root rather than `data/`), while `extract_junctions.sh` reads it from `data/`.
+- `figures/` directory must exist before any Python script runs, but no script creates it.
+- `sample_analysis.py` has a bug: when `read_analysis_result()` computes `default_result`, it calls `data_processing(os.path.join(em_dir, ...))` instead of `data_processing(os.path.join(default_dir, ...))` — both default and edge-matching results are read from `em_dir`.
+- `flank_conserved_junction.py` writes to `conserved_jucntions.bed` (typo: "jucntions"), but `conserved_junction_analysis.sh` reads from `conserved_jucntions.bed` — the typo is **consistent** between the two files, so the pipeline happens to work. However, `bedtools getfasta` writes to `conserved_junctions.fa` (correct spelling), making the fa filename inconsistent with the bed filename. This should be fixed during refactor.
+
+---
+
+### 1.9 Fragile Points That May Prevent Portability
+
+1. `/opt/ccb/` paths will fail immediately on any system that is not the CCB HPC
+2. `tiebrush`/`tiecov` binaries must be compiled from source; no install instructions provided
+3. `data/bam_list.txt` missing from repo — pipeline cannot run `extract_junctions.sh` without it
+4. `figures/` directory never created — all matplotlib `.savefig()` calls will fail with `FileNotFoundError`
+5. GNU `parallel` may not be installed on a fresh EC2 instance
+6. No `set -euo pipefail` in any shell script — errors are silently ignored
+7. `plot_conservation.py` calls `plt.show()` — blocks in a headless EC2 environment
+8. `mane_analysis.py`, `mane_validated_junction.py`, and `sample_analysis.py` also call `plt.show()`
+9. Python scripts run from whichever directory they are invoked from — all relative paths will break if not run from project root
+
+---
+
+## 2. Target Repository Architecture
+
+```
+nc-splice/
+├── config/
+│   └── config.yaml               # all paths, parameters, sample list
+├── workflow/
+│   └── Snakefile                 # complete DAG for phases 1–4
+├── scripts/
+│   ├── helpers.py                # shared Python utilities (unchanged logic)
+│   ├── mane_analysis.py          # refactored: CLI args, no plt.show()
+│   ├── mane_non_canonical_type_distribution.py
+│   ├── mane_validated_junction.py
+│   ├── sample_analysis.py
+│   ├── flank_conserved_junction.py
+│   └── plot_conservation.py
+├── shell/
+│   ├── alignment.sh              # refactored: reads paths from env/args
+│   ├── sort.sh
+│   └── extract_junctions.sh
+├── envs/
+│   └── nc-splice.yaml            # conda environment spec (pinned versions)
+├── data/
+│   └── test/                     # small test dataset (chr22 subset or single sample)
+├── results/                      # all pipeline outputs (gitignored except structure)
+│   ├── mane/
+│   ├── alignment/
+│   ├── junctions/
+│   └── conservation/
+├── logs/                         # one log file per rule/script run
+├── figures/                      # plots (gitignored)
+├── run_pipeline.sh               # master runner (no Snakemake required)
+├── README.md
+├── DEVELOPMENT_PLAN.md           # this file — updated as work progresses
+└── CLAUDE.md                     # instructions for Claude Code
+```
+
+Rationale for deviations from the suggested template:
+- `shell/` subdirectory added to separate shell from Python scripts
+- `run_pipeline.py` changed to `run_pipeline.sh` — the pipeline is orchestrated by shell tools (`hisat2`, `samtools`, `tiebrush`); a shell master runner is simpler and more idiomatic
+- No `src/` layer — this is analysis code, not a library
+
+---
+
+## 3. Phase 1 — Refactor Existing Pipeline
+
+**Goal:** Identical scientific outputs; no hard-coded machine paths; runnable on any Linux machine with tools installed.
+
+### 3.1 Files to Move, Rename, or Add
+
+| Action | Source | Destination | Notes |
+|--------|--------|-------------|-------|
+| Move | `helpers.py` | `scripts/helpers.py` | No logic change |
+| Move | `mane_analysis.py` | `scripts/mane_analysis.py` | Add argparse |
+| Move | `mane_non_canonical_type_distribution.py` | `scripts/mane_non_canonical_type_distribution.py` | Add argparse |
+| Move | `mane_validated_junction.py` | `scripts/mane_validated_junction.py` | Add argparse |
+| Move | `sample_analysis.py` | `scripts/sample_analysis.py` | Fix default_result bug; add argparse |
+| Move | `flank_conserved_junction.py` | `scripts/flank_conserved_junction.py` | Fix typo; add argparse |
+| Move | `plot_conservation.py` | `scripts/plot_conservation.py` | Remove plt.show(); add argparse |
+| Move | `alignment.sh` + `alignment_no_ref.sh` | `shell/alignment.sh` | Merge into one parameterized script |
+| Move | `sort.sh` | `shell/sort.sh` | Enable both ref and no-ref modes |
+| Move | `extract_junctions.sh` | `shell/extract_junctions.sh` | Parameterize paths |
+| Retire | `filter.sh` | — | Redundant with extract_junctions.sh |
+| Move | `extract_mane_exons.sh` + `extract_mane_genes.sh` | `shell/prepare_mane.sh` | Merge into one setup script |
+| Move | `conserved_junction_analysis.sh` | `shell/conservation.sh` | Parameterize paths |
+| Add | — | `config/config.yaml` | All paths and parameters |
+| Add | — | `envs/nc-splice.yaml` | Conda spec |
+| Add | — | `run_pipeline.sh` | Master runner |
+| Add | — | `data/test/` | Test data subset |
+
+### 3.2 Strategy for Removing Hard-Coded Paths
+
+All machine-specific paths move to `config/config.yaml`. Shell scripts source a `load_config.sh` helper that exports YAML values as environment variables (using a small `yq` or `python -c` one-liner). Python scripts accept all paths as CLI arguments via `argparse`.
+
+Example `config.yaml` keys:
+```yaml
+samples: [23, 25, 28, 30, 31, 33, 34, 35, 36, 37, 40, 42, 44, 57, 60, 66, 78]
+sample_prefix: "ERR1880"
+fastq_dir: "/data/geuvadis/fastq"            # user sets this
+hisat2_index_ref: "/data/hisat2/hg38c_gencode.v37"  # user sets this
+genome_fasta: "data/gencode_v37/GRCh38.p13.genome.fa"
+gencode_v37_gtf: "data/gencode_v37/gencode.v37.annotation.gtf"
+gencode_v42_gtf: "data/gencode_v42/gencode.human.v42.annotation.gtf"
+chimp_fasta: "data/ref_genome/mPanTro3-v2.0.fa"
+mouse_fasta: "data/ref_genome/GRCm39.genome.fa"
+tiebrush_bin: "tiebrush"   # assumes on PATH after install; override if needed
+tiecov_bin: "tiecov"
+parallel_jobs: 4
+min_junction_reads: 100    # biological threshold — do NOT change silently
+flank_bp: 50               # conservation flanking window — do NOT change silently
+blast_evalue: 1e-5
+results_dir: "results"
+figures_dir: "figures"
+logs_dir: "logs"
+```
+
+### 3.3 Proposed CLI Interfaces for Python Scripts
+
+Each script accepts explicit path arguments; no file path is inferred from a global.
+
+```bash
+python scripts/mane_analysis.py \
+  --v37-gtf data/gencode_v37/mane.v37.gtf \
+  --v42-gtf data/gencode_v42/mane.v42.gtf \
+  --genome data/gencode_v37/GRCh38.p13.genome.fa \
+  --outdir results/mane \
+  --figures figures
+
+python scripts/sample_analysis.py \
+  --junction-bed results/junctions/edge_matching/filtered.out.junctions.bed \
+  --genome data/gencode_v37/GRCh38.p13.genome.fa \
+  --mode edge_matching \
+  --outdir results/junctions/edge_matching \
+  --figures figures
+
+python scripts/mane_validated_junction.py \
+  --em-dir results/junctions/edge_matching \
+  --mane-file results/mane/splice_sites.mane.v37.csv \
+  --outdir results/junctions/edge_matching \
+  --figures figures
+
+python scripts/flank_conserved_junction.py \
+  --input results/junctions/edge_matching/conserved_non_canonical.csv \
+  --output results/conservation/em/conserved_junctions.bed \
+  --flank 50
+
+python scripts/plot_conservation.py \
+  --chimp-tsv results/conservation/em/chimp_blast_results.tsv \
+  --mouse-tsv results/conservation/em/mouse_blast_results.tsv \
+  --outdir figures \
+  --suffix em
+```
+
+Shell scripts accept positional arguments or source config:
+```bash
+bash shell/alignment.sh --mode ref     # uses config.yaml for paths
+bash shell/alignment.sh --mode no_ref
+```
+
+### 3.4 Master Runner Design (`run_pipeline.sh`)
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+
+CONFIG="config/config.yaml"
+MODE="${1:-all}"   # all | mane | alignment | junctions | validation | conservation
+
+source shell/load_config.sh "$CONFIG"
+mkdir -p "$RESULTS_DIR" "$FIGURES_DIR" "$LOGS_DIR"
+
+case "$MODE" in
+  all|mane)         bash shell/prepare_mane.sh        2>&1 | tee logs/prepare_mane.log
+                    python scripts/mane_analysis.py ...  2>&1 | tee logs/mane_analysis.log
+                    ;;&  # fallthrough
+  all|alignment)    bash shell/alignment.sh --mode ref    2>&1 | tee logs/alignment_ref.log
+                    bash shell/alignment.sh --mode no_ref 2>&1 | tee logs/alignment_no_ref.log
+                    bash shell/sort.sh                    2>&1 | tee logs/sort.log
+                    ;;&
+  all|junctions)    bash shell/extract_junctions.sh 2>&1 | tee logs/extract_junctions.log
+                    python scripts/sample_analysis.py ... 2>&1 | tee logs/sample_analysis.log
+                    ;;&
+  all|validation)   python scripts/mane_non_canonical_type_distribution.py ...
+                    python scripts/mane_validated_junction.py ...
+                    python scripts/flank_conserved_junction.py ...
+                    ;;&
+  all|conservation) bash shell/conservation.sh         2>&1 | tee logs/conservation.log
+                    python scripts/plot_conservation.py ... 2>&1 | tee logs/plot_conservation.log
+                    ;;
+esac
+echo "Pipeline complete."
+```
+
+The runner does not replace Snakemake — it is a simpler alternative for users who want linear execution without a workflow manager.
+
+### 3.5 Configuration Strategy
+
+Single `config/config.yaml` is the single source of truth. Shell scripts source it using a tiny helper (`load_config.sh`). Python scripts receive all paths as CLI arguments (the master runner reads from config and passes them in). This means the Python scripts themselves have no dependency on the YAML format — they remain testable independently.
+
+### 3.6 Standardized Output Layout
+
+```
+results/
+├── mane/
+│   ├── splice_coords.mane.v37.bed
+│   ├── splice_sites.mane.v37.csv
+│   ├── splice_coords.mane.v42.bed
+│   ├── splice_sites.mane.v42.csv
+│   ├── splice_pair_analysis.v37.csv
+│   └── splice_pair_analysis.v42.csv
+├── alignment/
+│   ├── ref/ERR1880*.sam
+│   ├── ref_sorted/ERR1880*.sorted.bam
+│   ├── no_ref/ERR1880*.sam
+│   └── no_ref_sorted/ERR1880*.sorted.bam
+├── junctions/
+│   ├── ref/default/
+│   ├── ref/edge_matching/
+│   ├── no_ref/default/
+│   └── no_ref/edge_matching/
+│       ├── merged.bam
+│       ├── filtered_merged.bam
+│       ├── filtered.out.junctions.bed
+│       ├── filtered_splice_pair_seqs.txt
+│       ├── filtered_splice_pair_analysis.csv
+│       └── conserved_non_canonical.csv
+└── conservation/
+    ├── em/
+    │   ├── conserved_junctions.bed
+    │   ├── conserved_junctions.fa
+    │   ├── chimp_blast_results.tsv
+    │   └── mouse_blast_results.tsv
+    └── em_no_ref/
+```
+
+### 3.7 Logging and Error-Handling Strategy
+
+- All shell scripts begin with `set -euo pipefail`
+- Each major step logs to `logs/<step_name>.log` via tee
+- Python scripts use the `logging` module at INFO level; errors raised as exceptions (not `sys.exit(1)` with a message)
+- Master runner catches non-zero exit codes and prints which step failed
+- `mkdir -p` for all output directories at the start of each script/rule
+
+### 3.8 Validation Criteria for Phase 1
+
+- Run `mane_analysis.py` on the original inputs and diff the CSV output against a saved reference output (md5 or row count at minimum)
+- Confirm `figures/GENCODE_V37.png` and `GENCODE_V42.png` are produced without error
+- Confirm all four junction BED files are produced with non-zero line counts
+- Confirm `conserved_non_canonical.csv` row counts match original
+- Confirm BLASTN TSV files are non-empty
+- No `plt.show()` calls block execution
+
+---
+
+## 4. Phase 2 — Snakemake Workflow
+
+### 4.1 Proposed DAG
+
+```
+prepare_mane ──────────────────────────────────────────────────┐
+     │                                                          │
+     ▼                                                          ▼
+mane_analysis                                         [used by validate_junctions]
+     │
+     └──────────────────────────────────────────────────────┐
+                                                            │
+align_ref (per sample) ──► sort_ref (per sample) ─┐        │
+                                                   ▼        │
+align_no_ref (per sample) ► sort_no_ref (per sample)─► extract_junctions (×4 modes)
+                                                              │
+                                                              ▼
+                                                       sample_analysis (×4 modes)
+                                                              │
+                                                              ▼
+                                                   mane_non_canonical_distribution
+                                                   validate_junctions ◄─────────────┘
+                                                              │
+                                                              ▼
+                                                     flank_junctions
+                                                              │
+                                                              ▼
+                                                   conservation_blast
+                                                              │
+                                                              ▼
+                                                    plot_conservation
+                                                              │
+                                                              ▼
+                                                            [all]
+```
+
+### 4.2 Mapping from Existing Scripts to Snakemake Rules
+
+| Rule | Replaces | Key `input` / `output` |
+|------|----------|------------------------|
+| `prepare_mane` | `extract_mane_exons.sh`, `extract_mane_genes.sh` | GTF → `mane.v37.gtf`, `mane.v37.genes.bed` |
+| `mane_analysis` | `mane_analysis.py` | `mane.v37.gtf`, genome FA → `splice_pair_analysis.v37.csv`, figures |
+| `align` (per sample, per mode) | `alignment.sh`, `alignment_no_ref.sh` | FASTQ pair → SAM |
+| `sort_bam` (per sample, per mode) | `sort.sh` | SAM → sorted BAM |
+| `merge_and_filter_junctions` (per mode) | `extract_junctions.sh` | BAM list, `mane.v37.genes.bed` → junction BED |
+| `sample_analysis` (per mode) | `sample_analysis.py` | junction BED, genome FA → `filtered_splice_pair_seqs.txt`, figures |
+| `mane_non_canonical_distribution` | `mane_non_canonical_type_distribution.py` | `splice_pair_analysis.csv`, `filtered_splice_pair_seqs.txt` → figures |
+| `validate_junctions` (per mode) | `mane_validated_junction.py` | `filtered_splice_pair_seqs.txt`, `splice_sites.mane.v37.csv` → `conserved_non_canonical.csv` |
+| `flank_junctions` (per mode) | `flank_conserved_junction.py` | `conserved_non_canonical.csv` → `conserved_junctions.bed` |
+| `conservation_blast` (per mode) | `conserved_junction_analysis.sh` | `conserved_junctions.bed`, chimp/mouse FA → BLASTN TSVs |
+| `plot_conservation` (per mode) | `plot_conservation.py` | BLASTN TSVs → figures |
+| `all` | — | All final figures and CSVs |
+
+### 4.3 Expected Inputs and Outputs Per Rule
+
+```python
+rule align:
+    input:
+        r1 = lambda wc: config["fastq_dir"] + f"/{wc.sample}_1.fastq.gz",
+        r2 = lambda wc: config["fastq_dir"] + f"/{wc.sample}_2.fastq.gz",
+        index = lambda wc: config["hisat2_index_ref"] if wc.mode == "ref" else "results/alignment/no_ref_index/hg38"
+    output:
+        sam = "results/alignment/{mode}/{sample}.sam"
+    log: "logs/align_{mode}_{sample}.log"
+
+rule sort_bam:
+    input: "results/alignment/{mode}/{sample}.sam"
+    output: "results/alignment/{mode}_sorted/{sample}.sorted.bam"
+    log: "logs/sort_{mode}_{sample}.log"
+
+rule merge_and_filter_junctions:
+    input:
+        bams = expand("results/alignment/{mode}_sorted/{sample}.sorted.bam",
+                      sample=config["samples"], allow_missing=True),
+        bed  = "data/gencode_v37/mane.v37.genes.bed"
+    output:
+        junctions = "results/junctions/{mode}/{style}/filtered.out.junctions.bed"
+    # mode = ref|no_ref; style = default|edge_matching
+```
+
+### 4.4 Environment Handling
+
+Single conda environment file `envs/nc-splice.yaml` covers all Python dependencies. External binaries (`hisat2`, `samtools`, `tiebrush`, `tiecov`, `blastn`, `bedtools`, `parallel`) are documented with version requirements in the environment file where conda-installable, and in `README.md` for those that must be compiled from source (`tiebrush`, `tiecov`).
+
+The Snakefile uses `conda: "../envs/nc-splice.yaml"` for Python rules. Shell tool availability is checked at startup with a `validate_tools` rule.
+
+### 4.5 Configuration Handling
+
+`configfile: "config/config.yaml"` at the top of the Snakefile. All parameters accessed as `config["key"]`. No hard-coded values inside rules.
+
+### 4.6 Parallelization Strategy
+
+- `align` and `sort_bam` rules run per-sample — Snakemake fans them out automatically with `--cores N`
+- `merge_and_filter_junctions` runs once per mode after all samples are sorted
+- `sample_analysis`, `validate_junctions`, `flank_junctions`, `conservation_blast`, `plot_conservation` run per mode (4 modes) — also parallelizable
+- A single EC2 instance with 8–16 cores can process all 17 samples in 2–3 waves
+
+### 4.7 Final Target Rule
+
+```python
+rule all:
+    input:
+        expand("figures/chimp_eval{suffix}.png", suffix=["", "_no_ref"]),
+        expand("figures/mouse_eval{suffix}.png", suffix=["", "_no_ref"]),
+        "figures/GENCODE_V37.png",
+        "figures/GENCODE_V42.png",
+        expand("results/junctions/{mode}/edge_matching/conserved_non_canonical.csv",
+               mode=["ref", "no_ref"])
+```
+
+### 4.8 Validation Criteria for Phase 2
+
+- `snakemake --dry-run` produces a non-empty DAG with no missing input errors
+- End-to-end run completes on the test dataset without errors
+- All output files from Phase 1 validation are reproduced with matching checksums
+- `snakemake --rerun-incomplete` correctly resumes after a simulated interruption
+
+---
+
+## 5. Phase 3 — AWS EC2 Validation
+
+### 5.1 Minimum AWS Architecture
+
+Single EC2 Linux instance. No distributed infrastructure. No ECS, Batch, Lambda, or RDS.
+
+### 5.2 Recommended EC2 Instance
+
+| Task | Recommendation |
+|------|---------------|
+| Full pipeline (17 samples) | `r6i.4xlarge` (16 vCPU, 128 GB RAM) — HISAT2 and samtools benefit from RAM; tiebrush merge is memory-intensive |
+| Test run (1–2 samples, chr22 subset) | `r6i.xlarge` (4 vCPU, 32 GB RAM) — sufficient for validation |
+| OS | Ubuntu 22.04 LTS (free tier compatible AMI; familiar package manager) |
+
+### 5.3 Storage Strategy (EBS)
+
+- Root volume: 30 GB gp3 (OS + conda + tools)
+- Data volume: 500–1000 GB gp3 for full run (reference genomes ~10 GB, FASTQ ~250 GB for 17 samples, intermediate BAMs ~200 GB)
+- Test run: 50 GB data volume is sufficient for a chr22 subset of 1–2 samples
+- Mount data volume at `/data`; point `config.yaml` `fastq_dir` and reference paths there
+- No S3 required for a single-instance run. S3 is useful only for archiving results after the run; document an optional `aws s3 sync results/ s3://your-bucket/nc-splice/` step.
+
+### 5.4 Environment Installation
+
+```bash
+# Install conda
+wget https://repo.anaconda.com/miniconda/Miniconda3-latest-Linux-x86_64.sh
+bash Miniconda3-latest-Linux-x86_64.sh -b -p $HOME/miniconda3
+source $HOME/miniconda3/etc/profile.d/conda.sh
+
+# Create environment from spec
+conda env create -f envs/nc-splice.yaml
+conda activate nc-splice
+
+# Install GNU parallel (not in conda)
+sudo apt-get install -y parallel
+
+# Build tiebrush and tiecov from source (no conda package)
+git clone https://github.com/alevar/tiebrush.git && cd tiebrush
+make
+sudo cp tiebrush tiecov /usr/local/bin/
+```
+
+HISAT2, samtools, BLAST+, and bedtools are all available via conda-forge/bioconda and should be pinned in `envs/nc-splice.yaml`.
+
+### 5.5 Repository Setup
+
+```bash
+git clone https://github.com/cindyrenxy/transcriptome_proj.git nc-splice
+cd nc-splice
+git checkout dev
+```
+
+Edit `config/config.yaml` to point `fastq_dir`, genome paths, and index paths to the mounted EBS data volume.
+
+### 5.6 Test-Data Transfer
+
+For validation, use a chr22 subset of one or two Geuvadis samples:
+```bash
+# On EC2: download one sample from ENA
+wget ftp://ftp.sra.ebi.ac.uk/vol1/fastq/ERR188/ERR188023/ERR188023_1.fastq.gz -P /data/fastq/
+wget ftp://ftp.sra.ebi.ac.uk/vol1/fastq/ERR188/ERR188023/ERR188023_2.fastq.gz -P /data/fastq/
+
+# Subset to chr22 reads only (after a quick alignment) or use seqtk to take 1M reads
+seqtk sample -s42 /data/fastq/ERR188023_1.fastq.gz 1000000 > data/test/ERR188023_1.fastq.gz
+seqtk sample -s42 /data/fastq/ERR188023_2.fastq.gz 1000000 > data/test/ERR188023_2.fastq.gz
+```
+
+Reference genomes and annotations can be downloaded directly on EC2 using `wget` from NCBI/Ensembl/GENCODE URLs — document all URLs in README.
+
+### 5.7 Execution Steps
+
+```bash
+# Linear runner (no Snakemake)
+bash run_pipeline.sh all 2>&1 | tee logs/full_run.log
+
+# Or via Snakemake
+snakemake --cores 4 --use-conda --configfile config/config.yaml
+```
+
+### 5.8 Result Retrieval
+
+```bash
+# From local machine
+scp -r ubuntu@<ec2-ip>:~/nc-splice/figures/ ./local_figures/
+scp -r ubuntu@<ec2-ip>:~/nc-splice/results/ ./local_results/
+
+# Or sync to S3 for archival
+aws s3 sync results/ s3://your-bucket/nc-splice/results/
+aws s3 sync figures/ s3://your-bucket/nc-splice/figures/
+```
+
+### 5.9 Cleanup / Termination
+
+```bash
+# Archive results before termination
+aws s3 sync results/ s3://your-bucket/nc-splice/results/ --storage-class STANDARD_IA
+
+# Terminate instance (from AWS console or CLI)
+aws ec2 terminate-instances --instance-ids i-xxxxxxxxxxxx
+
+# Delete EBS volumes after confirming data is safe
+aws ec2 delete-volume --volume-id vol-xxxxxxxxxxxx
+```
+
+### 5.10 Approximate Cost (test run, `r6i.xlarge`)
+
+| Resource | Est. Cost |
+|----------|-----------|
+| EC2 `r6i.xlarge` (~4–8 hours) | ~$1.50–$3.00 |
+| EBS 50 GB gp3 (1 day) | ~$0.20 |
+| Data transfer out (<1 GB results) | ~$0.09 |
+| **Total** | **~$2–4** |
+
+Full run (17 samples, `r6i.4xlarge`, ~24 hours): ~$40–60. Spot instances can reduce cost by ~70%.
+
+---
+
+## 6. Implementation Order
+
+All changes committed incrementally to the `dev` branch. Merge to `main` only at phase completion after validation.
+
+### Phase 1 Tasks (Refactor)
+
+| Task | Commit message prefix | Depends on |
+|------|----------------------|------------|
+| 1.1 Create `config/config.yaml` with all paths and parameters | `refactor: add config.yaml` | — |
+| 1.2 Create `envs/nc-splice.yaml` conda spec | `refactor: add conda environment spec` | — |
+| 1.3 Create `scripts/` and `shell/` directories; move files | `refactor: reorganize into scripts/ and shell/` | 1.1 |
+| 1.4 Fix `flank_conserved_junction.py` typo (`jucntions`) | `fix: correct conserved_junctions.bed filename typo` | 1.3 |
+| 1.5 Fix `sample_analysis.py` bug (default_result reads from wrong dir) | `fix: sample_analysis default_result reads from default_dir` | 1.3 |
+| 1.6 Add `argparse` to all Python scripts | `refactor: add CLI arguments to <script>` (one commit per script) | 1.3 |
+| 1.7 Remove all `plt.show()` calls; add `--no-show` flag or remove entirely | `refactor: remove blocking plt.show() for headless execution` | 1.6 |
+| 1.8 Add `set -euo pipefail` and config sourcing to all shell scripts | `refactor: add error handling to shell scripts` | 1.1, 1.3 |
+| 1.9 Merge `alignment.sh` + `alignment_no_ref.sh` into `shell/alignment.sh` | `refactor: unify alignment scripts` | 1.8 |
+| 1.10 Create `shell/prepare_mane.sh` from two MANE extraction scripts | `refactor: merge mane extraction into prepare_mane.sh` | 1.8 |
+| 1.11 Retire `filter.sh` (redundant) | `refactor: remove redundant filter.sh` | 1.10 |
+| 1.12 Add `mkdir -p` for figures/ and results/ to master runner and scripts | `refactor: auto-create output directories` | 1.6 |
+| 1.13 Write `run_pipeline.sh` master runner | `feat: add run_pipeline.sh master runner` | 1.1, 1.6, 1.8 |
+| 1.14 Add `data/test/` with one-sample chr22 subset and document | `test: add test dataset and update README` | — |
+| 1.15 Validate Phase 1 end-to-end on test data | `validate: Phase 1 end-to-end test passed` | All above |
+
+**Can be skipped without weakening the project:**
+- Merging `alignment.sh` + `alignment_no_ref.sh` (tasks 1.9) — two clean parameterized scripts is acceptable
+- Merging `extract_mane_exons.sh` + `extract_mane_genes.sh` (task 1.10) — also fine as two separate scripts
+
+### Phase 2 Tasks (Snakemake)
+
+| Task | Commit message prefix | Depends on |
+|------|----------------------|------------|
+| 2.1 Write `workflow/Snakefile` skeleton with `configfile` and `rule all` | `snakemake: add Snakefile skeleton` | Phase 1 complete |
+| 2.2 Add `prepare_mane` and `mane_analysis` rules | `snakemake: add MANE annotation rules` | 2.1 |
+| 2.3 Add `align` rule (per sample, per mode) | `snakemake: add alignment rule` | 2.2 |
+| 2.4 Add `sort_bam` rule | `snakemake: add sort_bam rule` | 2.3 |
+| 2.5 Add `merge_and_filter_junctions` rule | `snakemake: add junction extraction rule` | 2.4 |
+| 2.6 Add `sample_analysis` rule | `snakemake: add sample_analysis rule` | 2.5 |
+| 2.7 Add `validate_junctions` and `mane_non_canonical_distribution` rules | `snakemake: add validation rules` | 2.6 |
+| 2.8 Add `flank_junctions` and `conservation_blast` rules | `snakemake: add conservation rules` | 2.7 |
+| 2.9 Add `plot_conservation` rule; finalize `rule all` | `snakemake: add plotting rule and finalize DAG` | 2.8 |
+| 2.10 Dry-run and fix DAG errors | `snakemake: fix dry-run errors` | 2.9 |
+| 2.11 Validate on test data with `--use-conda` | `validate: Phase 2 Snakemake test run passed` | 2.10 |
+
+### Phase 3 Tasks (AWS EC2 Validation)
+
+| Task | Notes |
+|------|-------|
+| 3.1 Launch EC2 instance, mount EBS, install conda | One-time setup |
+| 3.2 Install all tools via `envs/nc-splice.yaml` + manual tiebrush build | Document exact commands in README |
+| 3.3 Download test data and reference genomes | Document download URLs |
+| 3.4 Edit `config.yaml` for EC2 paths | Commit a `config/config.ec2.yaml` template |
+| 3.5 Run `bash run_pipeline.sh all` on test data | Validate linear runner |
+| 3.6 Run `snakemake --cores 4 --use-conda` on test data | Validate Snakemake runner |
+| 3.7 Retrieve and verify figures | Compare with reference figures |
+| 3.8 Document setup in README | Update README with EC2-specific section |
+| 3.9 Terminate instance | Clean up |
+
+---
+
+## 7. Definition of Done
+
+The project is complete when all of the following are true:
+
+- [ ] No important hard-coded machine-specific paths exist in any script or shell file
+- [ ] All parameters (paths, thresholds, sample list) are exposed through `config/config.yaml` or CLI arguments
+- [ ] `bash run_pipeline.sh all` runs the complete pipeline from start to finish without manual intervention
+- [ ] `snakemake --cores N --use-conda` reproduces identical results
+- [ ] Snakemake resumes correctly (`--rerun-incomplete`) after a simulated interruption at each major step
+- [ ] All output files are written to documented, deterministic locations under `results/` and `figures/`
+- [ ] A small test dataset (≤2 samples, chr22 or equivalent) is included and documented
+- [ ] The pipeline completes successfully on a fresh AWS EC2 Ubuntu 22.04 instance
+- [ ] Result figures match the original report figures for the same inputs
+- [ ] `DEVELOPMENT_PLAN.md` is updated with completed items ✓ after each phase
+- [ ] Biological thresholds (100-read minimum junction support, 50 bp flanking window, 1e-5 BLAST e-value, 1e-40/1e-10 interpretation thresholds) are unchanged and documented in `config.yaml`
+
+---
+
+## Implementation Progress
+
+- [x] Audit (Phase 0): repository audit complete — see this document
+- [ ] Phase 1: Refactor
+- [ ] Phase 2: Snakemake
+- [ ] Phase 3: AWS EC2 validation
