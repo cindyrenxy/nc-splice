@@ -645,21 +645,21 @@ All changes committed incrementally to the `dev` branch. Merge to `main` only at
 
 | Task | Commit message prefix | Depends on |
 |------|----------------------|------------|
-| 1.1 Create `config/config.yaml` with all paths and parameters | `refactor: add config.yaml` | — |
-| 1.2 Create `envs/nc-splice.yaml` conda spec | `refactor: add conda environment spec` | — |
-| 1.3 Create `scripts/` and `shell/` directories; move files | `refactor: reorganize into scripts/ and shell/` | 1.1 |
-| 1.4 Fix `flank_conserved_junction.py` typo (`jucntions`) | `fix: correct conserved_junctions.bed filename typo` | 1.3 |
-| 1.5 Fix `sample_analysis.py` bug (default_result reads from wrong dir) | `fix: sample_analysis default_result reads from default_dir` | 1.3 |
-| 1.6 Add `argparse` to all Python scripts | `refactor: add CLI arguments to <script>` (one commit per script) | 1.3 |
-| 1.7 Remove all `plt.show()` calls; add `--no-show` flag or remove entirely | `refactor: remove blocking plt.show() for headless execution` | 1.6 |
-| 1.8 Add `set -euo pipefail` and config sourcing to all shell scripts | `refactor: add error handling to shell scripts` | 1.1, 1.3 |
-| 1.9 Merge `alignment.sh` + `alignment_no_ref.sh` into `shell/alignment.sh` | `refactor: unify alignment scripts` | 1.8 |
-| 1.10 Create `shell/prepare_mane.sh` from two MANE extraction scripts | `refactor: merge mane extraction into prepare_mane.sh` | 1.8 |
-| 1.11 Retire `filter.sh` (redundant) | `refactor: remove redundant filter.sh` | 1.10 |
-| 1.12 Add `mkdir -p` for figures/ and results/ to master runner and scripts | `refactor: auto-create output directories` | 1.6 |
-| 1.13 Write `run_pipeline.sh` master runner | `feat: add run_pipeline.sh master runner` | 1.1, 1.6, 1.8 |
-| 1.14 Add `data/test/` with one-sample chr22 subset and document | `test: add test dataset and update README` | — |
-| 1.15 Validate Phase 1 end-to-end on test data | `validate: Phase 1 end-to-end test passed` | All above |
+| [x] 1.1 Create `config/config.yaml` with all paths and parameters | 7ef7c7d | — |
+| [x] 1.2 Create `envs/nc-splice.yaml` conda spec | 7ef7c7d | — |
+| [x] 1.3 Create `scripts/` and `shell/` directories; move files | 915fb7a, 3f08b96 | 1.1 |
+| [x] 1.4 Fix `flank_conserved_junction.py` typo (`jucntions`) | 915fb7a | 1.3 |
+| [x] 1.5 Fix `sample_analysis.py` bug (default_result reads from wrong dir) | 915fb7a | 1.3 |
+| [x] 1.6 Add `argparse` to all Python scripts | 915fb7a | 1.3 |
+| [x] 1.7 Remove all `plt.show()` calls | 915fb7a | 1.6 |
+| [x] 1.8 Add `set -euo pipefail` and config sourcing to all shell scripts | 3f08b96 | 1.1, 1.3 |
+| [x] 1.9 Merge `alignment.sh` + `alignment_no_ref.sh` into `shell/alignment.sh` | 3f08b96 | 1.8 |
+| [x] 1.10 Create `shell/prepare_mane.sh` from two MANE extraction scripts | 3f08b96 | 1.8 |
+| [x] 1.11 Retire `filter.sh` (redundant) | 50cdc8a | 1.10 |
+| [x] 1.12 Add `mkdir -p` for figures/ and results/ to master runner and scripts | 64e69df | 1.6 |
+| [x] 1.13 Write `run_pipeline.sh` master runner + `prepare_data.sh` (Tier 1) | 64e69df | 1.1, 1.6, 1.8 |
+| [ ] 1.14 Add `data/test/` with one-sample chr22 subset and document | `test: add test dataset and update README` | — |
+| [ ] 1.15 Validate Phase 1 end-to-end on test data | `validate: Phase 1 end-to-end test passed` | All above |
 
 **Can be skipped without weakening the project:**
 - Merging `alignment.sh` + `alignment_no_ref.sh` (tasks 1.9) — two clean parameterized scripts is acceptable
@@ -718,6 +718,7 @@ The project is complete when all of the following are true:
 ## Implementation Progress
 
 - [x] Audit (Phase 0): repository audit complete — see this document
-- [ ] Phase 1: Refactor
+- [x] Phase 1: Refactor — tasks 1.1–1.13 complete (commits 7ef7c7d–4fb1755 on dev);
+      tasks 1.14 (test dataset) and 1.15 (end-to-end validation) pending real data
 - [ ] Phase 2: Snakemake
 - [ ] Phase 3: AWS EC2 validation
