@@ -1,0 +1,542 @@
+"""
+nc-splice Snakemake workflow.
+
+Run from the project root:
+    snakemake -s workflow/Snakefile --cores 8 --use-conda
+
+To run with a different annotation version (e.g. v42):
+    snakemake -s workflow/Snakefile --configfile config/config.v42.yaml --cores 8 --use-conda
+
+To preview the full DAG without executing:
+    snakemake -s workflow/Snakefile --dry-run
+
+All file paths are relative to the project root (where snakemake is invoked).
+"""
+
+import os
+
+configfile: "../config/config.yaml"
+
+# ── Derived constants ──────────────────────────────────────────────────────────
+# The Snakefile lives in workflow/; scripts live in scripts/ one level up.
+BASEDIR = os.path.abspath(os.path.join(workflow.basedir, ".."))
+SCRIPTS = os.path.join(BASEDIR, "scripts")
+
+RUN      = config["run_name"]
+SAMPLES  = [str(s) for s in config["samples"]]
+PREFIX   = config["sample_prefix"]
+GENOME   = config["genome_fasta"]
+GTF      = config["annotation_gtf"]
+FASTQ    = config["fastq_dir"]
+TIEBRUSH = config.get("tiebrush_bin", "tiebrush")
+TIECOV   = config.get("tiecov_bin", "tiecov")
+FLANK    = str(config["flank_bp"])
+EVALUE   = str(config["blast_evalue"])
+STRONG   = str(config["strong_conservation_threshold"])
+MODERATE = str(config["moderate_conservation_threshold"])
+CHIMP_FA = config["chimp_fasta"]
+MOUSE_FA = config["mouse_fasta"]
+
+R = f"results/{RUN}"
+F = f"figures/{RUN}"
+L = f"logs/{RUN}"
+
+
+# ── rule all (final targets) ───────────────────────────────────────────────────
+rule all:
+    input:
+        # MANE-wide splice pair figure
+        f"{F}/GENCODE_{RUN.upper()}.png",
+        # Per-mode donor/acceptor heatmaps (4 modes)
+        expand(f"{F}/filtered_sample_heatmap_{{mode}}.png",
+               mode=["default", "em", "default_no_ref", "em_no_ref"]),
+        # Per-mode MANE-selected bar charts (4 modes)
+        expand(f"{F}/filtered_sample_analysis_{{mode}}.png",
+               mode=["default", "em", "default_no_ref", "em_no_ref"]),
+        # Non-canonical type distribution (ref and no-ref)
+        f"{F}/non_canonical_distribution.png",
+        f"{F}/non_canonical_distribution_no_ref.png",
+        # MANE-validated conserved junctions (ref and no-ref)
+        f"{F}/conserved_non_canonical_distribution.png",
+        f"{F}/conserved_non_canonical_distribution_no_ref.png",
+        # BLASTN conservation plots (4 plots: 2 species × 2 alignment modes)
+        f"{F}/chimp_eval.png",
+        f"{F}/mouse_eval.png",
+        f"{F}/chimp_eval_no_ref.png",
+        f"{F}/mouse_eval_no_ref.png",
+
+
+# ── prepare_mane ──────────────────────────────────────────────────────────────
+rule prepare_mane:
+    """Extract MANE Select exons and gene coordinates from the GENCODE GTF."""
+    input:
+        gtf = GTF,
+    output:
+        mane_gtf  = f"{R}/mane/mane.gtf",
+        gene_ids  = f"{R}/mane/mane.gene_ids.txt",
+        genes_bed = f"{R}/mane/mane.genes.bed",
+    log:
+        f"{L}/prepare_mane.log",
+    params:
+        outdir = f"{R}/mane",
+    shell:
+        r"""
+        mkdir -p {params.outdir}
+
+        # MANE Select exon records
+        awk -F '\t' '$3 == "exon" && $9 ~ /tag "MANE_Select"/' \
+            {input.gtf} > {output.mane_gtf} 2>{log}
+
+        # Unique gene IDs for MANE Select transcripts
+        grep -w 'tag "MANE_Select"' {input.gtf} \
+            | grep -oP 'gene_id "\K[^"]+' \
+            | sort -u > {output.gene_ids} 2>>{log}
+
+        # Gene-level BED (chrom, start-1, end, strand, gene_id)
+        awk -F '\t' '$3 == "gene"' {input.gtf} \
+            | grep -Ff {output.gene_ids} \
+            | awk -F '\t' 'match($9, /gene_id "([^"]+)"/, a) \
+                {print $1, $4-1, $5, $7, a[1]}' OFS='\t' \
+            | sort -u | sort -k1,1 -k2,2n > {output.genes_bed} 2>>{log}
+        """
+
+
+# ── mane_analysis ─────────────────────────────────────────────────────────────
+rule mane_analysis:
+    """Classify MANE splice pairs (canonical vs. non-canonical); produce heatmap figure."""
+    input:
+        mane_gtf = f"{R}/mane/mane.gtf",
+        genome   = GENOME,
+    output:
+        coords_bed   = f"{R}/mane/splice_coords.mane.bed",
+        sites_csv    = f"{R}/mane/splice_sites.mane.csv",
+        analysis_csv = f"{R}/mane/splice_pair_analysis.csv",
+        figure       = f"{F}/GENCODE_{RUN.upper()}.png",
+    log:
+        f"{L}/mane_analysis.log",
+    conda:
+        "../envs/nc-splice.yaml"
+    params:
+        scripts  = SCRIPTS,
+        outdir   = f"{R}/mane",
+        figures  = F,
+        run_name = RUN,
+    shell:
+        """
+        python3 {params.scripts}/mane_analysis.py \
+            --mane-gtf  {input.mane_gtf} \
+            --genome    {input.genome} \
+            --outdir    {params.outdir} \
+            --figures   {params.figures} \
+            --run-name  {params.run_name} 2>{log}
+        """
+
+
+# ── build_index_ref ────────────────────────────────────────────────────────────
+rule build_index_ref:
+    """Build annotation-aware HISAT2 index (ref-guided alignment mode)."""
+    input:
+        genome = GENOME,
+        gtf    = GTF,
+    output:
+        index = f"{R}/alignment/hisat2_index_ref/hg38.1.ht2",
+        ss    = f"{R}/alignment/hisat2_index_ref/splice_sites.txt",
+        exons = f"{R}/alignment/hisat2_index_ref/exons.txt",
+    log:
+        f"{L}/hisat2_index_ref.log",
+    params:
+        index_prefix = f"{R}/alignment/hisat2_index_ref/hg38",
+        index_dir    = f"{R}/alignment/hisat2_index_ref",
+    shell:
+        """
+        mkdir -p {params.index_dir}
+        hisat2_extract_splice_sites.py {input.gtf} > {output.ss} 2>{log}
+        hisat2_extract_exons.py        {input.gtf} > {output.exons} 2>>{log}
+        hisat2-build \
+            --ss   {output.ss} \
+            --exon {output.exons} \
+            {input.genome} {params.index_prefix} 2>>{log}
+        """
+
+
+# ── build_index_no_ref ────────────────────────────────────────────────────────
+rule build_index_no_ref:
+    """Build genome-only HISAT2 index (no-reference alignment mode)."""
+    input:
+        genome = GENOME,
+    output:
+        index = f"{R}/alignment/hisat2_index_no_ref/hg38.1.ht2",
+    log:
+        f"{L}/hisat2_index_no_ref.log",
+    params:
+        index_prefix = f"{R}/alignment/hisat2_index_no_ref/hg38",
+        index_dir    = f"{R}/alignment/hisat2_index_no_ref",
+    shell:
+        """
+        mkdir -p {params.index_dir}
+        hisat2-build {input.genome} {params.index_prefix} 2>{log}
+        """
+
+
+# ── align (per sample, per mode) ──────────────────────────────────────────────
+def _index_sentinel(wc):
+    if wc.mode == "ref":
+        return f"{R}/alignment/hisat2_index_ref/hg38.1.ht2"
+    return f"{R}/alignment/hisat2_index_no_ref/hg38.1.ht2"
+
+
+def _index_prefix(wc):
+    if wc.mode == "ref":
+        return f"{R}/alignment/hisat2_index_ref/hg38"
+    return f"{R}/alignment/hisat2_index_no_ref/hg38"
+
+
+rule align:
+    """HISAT2 paired-end alignment for one sample in one mode (ref or no_ref)."""
+    input:
+        r1      = lambda wc: f"{FASTQ}/{PREFIX}{wc.sample}_1.fastq.gz",
+        r2      = lambda wc: f"{FASTQ}/{PREFIX}{wc.sample}_2.fastq.gz",
+        index   = _index_sentinel,
+    output:
+        sam = f"{R}/alignment/{{mode}}/{PREFIX}{{sample}}.sam",
+    log:
+        f"{L}/align_{{mode}}_{{sample}}.log",
+    params:
+        index_prefix = _index_prefix,
+        outdir       = f"{R}/alignment/{{mode}}",
+    shell:
+        """
+        mkdir -p {params.outdir}
+        hisat2 -x {params.index_prefix} \
+            -1 {input.r1} -2 {input.r2} \
+            -S {output.sam} 2>{log}
+        """
+
+
+# ── sort_bam (per sample, per mode) ───────────────────────────────────────────
+rule sort_bam:
+    """Sort SAM to BAM and index (one sample, one mode)."""
+    input:
+        sam = f"{R}/alignment/{{mode}}/{PREFIX}{{sample}}.sam",
+    output:
+        bam = f"{R}/alignment/{{mode}}_sorted/{PREFIX}{{sample}}.sorted.bam",
+        bai = f"{R}/alignment/{{mode}}_sorted/{PREFIX}{{sample}}.sorted.bam.bai",
+    log:
+        f"{L}/sort_{{mode}}_{{sample}}.log",
+    params:
+        outdir = f"{R}/alignment/{{mode}}_sorted",
+    shell:
+        """
+        mkdir -p {params.outdir}
+        samtools sort -o {output.bam} {input.sam} 2>{log}
+        samtools index {output.bam} 2>>{log}
+        """
+
+
+# ── write_bam_list (per mode) ─────────────────────────────────────────────────
+rule write_bam_list:
+    """Collect all sorted BAM paths for a mode into bam_list.txt."""
+    input:
+        bams = expand(
+            f"{R}/alignment/{{mode}}_sorted/{PREFIX}{{sample}}.sorted.bam",
+            sample=SAMPLES,
+            allow_missing=True,
+        ),
+    output:
+        bam_list = f"{R}/alignment/{{mode}}_sorted/bam_list.txt",
+    run:
+        with open(output.bam_list, "w") as fh:
+            for bam in sorted(input.bams):
+                fh.write(bam + "\n")
+
+
+# ── extract_junctions (per mode × style) ─────────────────────────────────────
+# style ∈ {default, edge_matching}
+# Edge-matching mode uses tiebrush -E to preserve non-canonical junctions at read edges.
+rule extract_junctions:
+    """Merge BAMs with TieBrush, filter to MANE regions, extract junction BED with TieCov."""
+    input:
+        bam_list = f"{R}/alignment/{{mode}}_sorted/bam_list.txt",
+        mane_bed = f"{R}/mane/mane.genes.bed",
+    output:
+        junctions = f"{R}/junctions/{{mode}}/{{style}}/filtered.out.junctions.bed",
+    log:
+        f"{L}/junctions_{{mode}}_{{style}}.log",
+    params:
+        tiebrush = TIEBRUSH,
+        tiecov   = TIECOV,
+        outdir   = f"{R}/junctions/{{mode}}/{{style}}",
+    shell:
+        r"""
+        mkdir -p {params.outdir}
+        if [ "{wildcards.style}" = "edge_matching" ]; then
+            # -E flag: preserve non-canonical junctions at read edges
+            {params.tiebrush} -E \
+                -o {params.outdir}/merged.bam \
+                {input.bam_list} 2>{log}
+            samtools view -@ 4 -b -L {input.mane_bed} \
+                {params.outdir}/merged.bam \
+                -o {params.outdir}/filtered_merged.bam 2>>{log}
+            {params.tiecov} \
+                -j {params.outdir}/out.junctions.bed \
+                -s {params.outdir}/out.sample.bed \
+                -c {params.outdir}/out.coverage.bedgraph \
+                {params.outdir}/merged.bam 2>>{log}
+            {params.tiecov} \
+                -j {output.junctions} \
+                -s {params.outdir}/filtered.out.sample.bed \
+                -c {params.outdir}/filtered.out.coverage.bedgraph \
+                {params.outdir}/filtered_merged.bam 2>>{log}
+        else
+            {params.tiebrush} \
+                -o {params.outdir}/merged_default.bam \
+                {input.bam_list} 2>{log}
+            samtools view -@ 4 -b -L {input.mane_bed} \
+                {params.outdir}/merged_default.bam \
+                -o {params.outdir}/filtered_merged_default.bam 2>>{log}
+            {params.tiecov} \
+                -j {output.junctions} \
+                -s {params.outdir}/filtered.out.sample.bed \
+                -c {params.outdir}/filtered.out.coverage.bedgraph \
+                {params.outdir}/filtered_merged_default.bam 2>>{log}
+        fi
+        """
+
+
+# ── sample_analysis ────────────────────────────────────────────────────────────
+# Processes all four modes (ref×default, ref×em, no_ref×default, no_ref×em) in one
+# invocation — the script is designed this way and is not split per mode.
+rule sample_analysis:
+    """Extract junction dinucleotides, apply 100-read filter, produce heatmaps."""
+    input:
+        ref_def_jxn    = f"{R}/junctions/ref/default/filtered.out.junctions.bed",
+        ref_em_jxn     = f"{R}/junctions/ref/edge_matching/filtered.out.junctions.bed",
+        no_ref_def_jxn = f"{R}/junctions/no_ref/default/filtered.out.junctions.bed",
+        no_ref_em_jxn  = f"{R}/junctions/no_ref/edge_matching/filtered.out.junctions.bed",
+        genome         = GENOME,
+        mane_analysis  = f"{R}/mane/splice_pair_analysis.csv",
+    output:
+        # Sequence files consumed by downstream rules
+        ref_em_seqs    = f"{R}/junctions/ref/edge_matching/filtered_splice_pair_seqs.txt",
+        no_ref_em_seqs = f"{R}/junctions/no_ref/edge_matching/filtered_splice_pair_seqs.txt",
+        # Heatmaps (4 modes)
+        heatmap_default         = f"{F}/filtered_sample_heatmap_default.png",
+        heatmap_em              = f"{F}/filtered_sample_heatmap_em.png",
+        heatmap_default_no_ref  = f"{F}/filtered_sample_heatmap_default_no_ref.png",
+        heatmap_em_no_ref       = f"{F}/filtered_sample_heatmap_em_no_ref.png",
+        # MANE-selected bar charts (4 modes)
+        analysis_default        = f"{F}/filtered_sample_analysis_default.png",
+        analysis_em             = f"{F}/filtered_sample_analysis_em.png",
+        analysis_default_no_ref = f"{F}/filtered_sample_analysis_default_no_ref.png",
+        analysis_em_no_ref      = f"{F}/filtered_sample_analysis_em_no_ref.png",
+    log:
+        f"{L}/sample_analysis.log",
+    conda:
+        "../envs/nc-splice.yaml"
+    params:
+        scripts      = SCRIPTS,
+        ref_def      = f"{R}/junctions/ref/default",
+        ref_em       = f"{R}/junctions/ref/edge_matching",
+        no_ref_def   = f"{R}/junctions/no_ref/default",
+        no_ref_em    = f"{R}/junctions/no_ref/edge_matching",
+        figures      = F,
+    shell:
+        """
+        python3 {params.scripts}/sample_analysis.py \
+            --ref-default-dir    {params.ref_def} \
+            --ref-em-dir         {params.ref_em} \
+            --no-ref-default-dir {params.no_ref_def} \
+            --no-ref-em-dir      {params.no_ref_em} \
+            --genome             {input.genome} \
+            --mane-analysis      {input.mane_analysis} \
+            --figures            {params.figures} 2>{log}
+        """
+
+
+# ── mane_non_canonical ─────────────────────────────────────────────────────────
+rule mane_non_canonical:
+    """Box plots of non-canonical splice pair read counts (ref and no-ref)."""
+    input:
+        mane_analysis   = f"{R}/mane/splice_pair_analysis.csv",
+        ref_em_seqs     = f"{R}/junctions/ref/edge_matching/filtered_splice_pair_seqs.txt",
+        no_ref_em_seqs  = f"{R}/junctions/no_ref/edge_matching/filtered_splice_pair_seqs.txt",
+    output:
+        fig_ref    = f"{F}/non_canonical_distribution.png",
+        fig_no_ref = f"{F}/non_canonical_distribution_no_ref.png",
+    log:
+        f"{L}/mane_non_canonical.log",
+    conda:
+        "../envs/nc-splice.yaml"
+    params:
+        scripts    = SCRIPTS,
+        ref_em     = f"{R}/junctions/ref/edge_matching",
+        no_ref_em  = f"{R}/junctions/no_ref/edge_matching",
+        figures    = F,
+    shell:
+        """
+        python3 {params.scripts}/mane_non_canonical_type_distribution.py \
+            --mane-analysis  {input.mane_analysis} \
+            --em-dir         {params.ref_em} \
+            --em-no-ref-dir  {params.no_ref_em} \
+            --figures        {params.figures} 2>{log}
+        """
+
+
+# ── mane_validated ─────────────────────────────────────────────────────────────
+rule mane_validated:
+    """Cross-validate Geuvadis junctions against MANE; write conserved_non_canonical.csv."""
+    input:
+        ref_em_seqs    = f"{R}/junctions/ref/edge_matching/filtered_splice_pair_seqs.txt",
+        no_ref_em_seqs = f"{R}/junctions/no_ref/edge_matching/filtered_splice_pair_seqs.txt",
+        mane_sites     = f"{R}/mane/splice_sites.mane.csv",
+    output:
+        em_csv        = f"{R}/junctions/ref/edge_matching/conserved_non_canonical.csv",
+        em_no_ref_csv = f"{R}/junctions/no_ref/edge_matching/conserved_non_canonical.csv",
+        fig_ref       = f"{F}/conserved_non_canonical_distribution.png",
+        fig_no_ref    = f"{F}/conserved_non_canonical_distribution_no_ref.png",
+    log:
+        f"{L}/mane_validated.log",
+    conda:
+        "../envs/nc-splice.yaml"
+    params:
+        scripts    = SCRIPTS,
+        ref_em     = f"{R}/junctions/ref/edge_matching",
+        no_ref_em  = f"{R}/junctions/no_ref/edge_matching",
+        figures    = F,
+    shell:
+        """
+        python3 {params.scripts}/mane_validated_junction.py \
+            --em-dir         {params.ref_em} \
+            --em-no-ref-dir  {params.no_ref_em} \
+            --mane-file      {input.mane_sites} \
+            --figures        {params.figures} 2>{log}
+        """
+
+
+# ── flank_junctions ────────────────────────────────────────────────────────────
+rule flank_junctions:
+    """Write ±FLANK_BP BED windows around conserved donor/acceptor sites for BLASTN."""
+    input:
+        em_csv        = f"{R}/junctions/ref/edge_matching/conserved_non_canonical.csv",
+        em_no_ref_csv = f"{R}/junctions/no_ref/edge_matching/conserved_non_canonical.csv",
+    output:
+        em_bed        = f"{R}/conservation/em/conserved_junctions.bed",
+        em_no_ref_bed = f"{R}/conservation/em_no_ref/conserved_junctions.bed",
+    log:
+        f"{L}/flank_junctions.log",
+    conda:
+        "../envs/nc-splice.yaml"
+    params:
+        scripts = SCRIPTS,
+        flank   = FLANK,
+    shell:
+        """
+        python3 {params.scripts}/flank_conserved_junction.py \
+            --em-csv         {input.em_csv} \
+            --em-out         {output.em_bed} \
+            --em-no-ref-csv  {input.em_no_ref_csv} \
+            --em-no-ref-out  {output.em_no_ref_bed} \
+            --flank          {params.flank} 2>{log}
+        """
+
+
+# ── build_blast_db (per species) ───────────────────────────────────────────────
+# BLAST databases are annotation-independent; built once and reused across runs.
+BLAST_FA = {"chimp": CHIMP_FA, "mouse": MOUSE_FA}
+
+rule build_blast_db:
+    """Build BLASTN nucleotide database for chimp or mouse genome."""
+    input:
+        fa = lambda wc: BLAST_FA[wc.species],
+    output:
+        sentinel = "data/blast_db/{species}_db/{species}_db.nhr",
+    log:
+        f"{L}/blast_db_{{species}}.log",
+    params:
+        db_prefix = "data/blast_db/{species}_db/{species}_db",
+        db_dir    = "data/blast_db/{species}_db",
+    shell:
+        """
+        mkdir -p {params.db_dir}
+        makeblastdb -in {input.fa} -dbtype nucl \
+            -out {params.db_prefix} 2>{log}
+        """
+
+
+# ── conservation_blast (per suffix: em | em_no_ref) ───────────────────────────
+rule conservation_blast:
+    """Extract flanking FASTA with bedtools and run BLASTN against chimp and mouse."""
+    input:
+        jxn_bed   = f"{R}/conservation/{{suffix}}/conserved_junctions.bed",
+        genome    = GENOME,
+        chimp_db  = "data/blast_db/chimp_db/chimp_db.nhr",
+        mouse_db  = "data/blast_db/mouse_db/mouse_db.nhr",
+    output:
+        fa           = f"{R}/conservation/{{suffix}}/conserved_junctions.fa",
+        chimp_tsv    = f"{R}/conservation/{{suffix}}/chimp_blast_results.tsv",
+        chimp_detail = f"{R}/conservation/{{suffix}}/chimp_detailed_alignment.txt",
+        mouse_tsv    = f"{R}/conservation/{{suffix}}/mouse_blast_results.tsv",
+        mouse_detail = f"{R}/conservation/{{suffix}}/mouse_detailed_alignment.txt",
+    log:
+        f"{L}/blast_{{suffix}}.log",
+    params:
+        evalue    = EVALUE,
+        chimp_db  = "data/blast_db/chimp_db/chimp_db",
+        mouse_db  = "data/blast_db/mouse_db/mouse_db",
+        outdir    = f"{R}/conservation/{{suffix}}",
+    shell:
+        """
+        mkdir -p {params.outdir}
+
+        bedtools getfasta -fi {input.genome} \
+            -bed {input.jxn_bed} -fo {output.fa} -name 2>{log}
+
+        blastn -query {output.fa} -db {params.chimp_db} \
+            -evalue {params.evalue} -outfmt 6 -max_target_seqs 1 \
+            -out {output.chimp_tsv} 2>>{log}
+
+        blastn -query {output.fa} -db {params.chimp_db} \
+            -outfmt 0 -out {output.chimp_detail} 2>>{log}
+
+        blastn -query {output.fa} -db {params.mouse_db} \
+            -evalue {params.evalue} -outfmt 6 -max_target_seqs 1 \
+            -out {output.mouse_tsv} 2>>{log}
+
+        blastn -query {output.fa} -db {params.mouse_db} \
+            -outfmt 0 -out {output.mouse_detail} 2>>{log}
+        """
+
+
+# ── plot_conservation ─────────────────────────────────────────────────────────
+rule plot_conservation:
+    """Bar plots of BLASTN e-values for chimp and mouse (ref and no-ref modes)."""
+    input:
+        em_chimp_tsv        = f"{R}/conservation/em/chimp_blast_results.tsv",
+        em_mouse_tsv        = f"{R}/conservation/em/mouse_blast_results.tsv",
+        em_no_ref_chimp_tsv = f"{R}/conservation/em_no_ref/chimp_blast_results.tsv",
+        em_no_ref_mouse_tsv = f"{R}/conservation/em_no_ref/mouse_blast_results.tsv",
+    output:
+        chimp_eval        = f"{F}/chimp_eval.png",
+        mouse_eval        = f"{F}/mouse_eval.png",
+        chimp_eval_no_ref = f"{F}/chimp_eval_no_ref.png",
+        mouse_eval_no_ref = f"{F}/mouse_eval_no_ref.png",
+    log:
+        f"{L}/plot_conservation.log",
+    conda:
+        "../envs/nc-splice.yaml"
+    params:
+        scripts   = SCRIPTS,
+        em_dir    = f"{R}/conservation/em",
+        no_ref_em = f"{R}/conservation/em_no_ref",
+        figures   = F,
+        strong    = STRONG,
+        moderate  = MODERATE,
+    shell:
+        """
+        python3 {params.scripts}/plot_conservation.py \
+            --em-dir             {params.em_dir} \
+            --em-no-ref-dir      {params.no_ref_em} \
+            --figures            {params.figures} \
+            --strong-threshold   {params.strong} \
+            --moderate-threshold {params.moderate} 2>{log}
+        """

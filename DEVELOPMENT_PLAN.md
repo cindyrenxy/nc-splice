@@ -669,17 +669,17 @@ All changes committed incrementally to the `dev` branch. Merge to `main` only at
 
 | Task | Commit message prefix | Depends on |
 |------|----------------------|------------|
-| 2.1 Write `workflow/Snakefile` skeleton with `configfile` and `rule all` | `snakemake: add Snakefile skeleton` | Phase 1 complete |
-| 2.2 Add `prepare_mane` and `mane_analysis` rules | `snakemake: add MANE annotation rules` | 2.1 |
-| 2.3 Add `align` rule (per sample, per mode) | `snakemake: add alignment rule` | 2.2 |
-| 2.4 Add `sort_bam` rule | `snakemake: add sort_bam rule` | 2.3 |
-| 2.5 Add `merge_and_filter_junctions` rule | `snakemake: add junction extraction rule` | 2.4 |
-| 2.6 Add `sample_analysis` rule | `snakemake: add sample_analysis rule` | 2.5 |
-| 2.7 Add `validate_junctions` and `mane_non_canonical_distribution` rules | `snakemake: add validation rules` | 2.6 |
-| 2.8 Add `flank_junctions` and `conservation_blast` rules | `snakemake: add conservation rules` | 2.7 |
-| 2.9 Add `plot_conservation` rule; finalize `rule all` | `snakemake: add plotting rule and finalize DAG` | 2.8 |
-| 2.10 Dry-run and fix DAG errors | `snakemake: fix dry-run errors` | 2.9 |
-| 2.11 Validate on test data with `--use-conda` | `validate: Phase 2 Snakemake test run passed` | 2.10 |
+| [x] 2.1 Write `workflow/Snakefile` skeleton with `configfile` and `rule all` | `snakemake: add complete Snakefile` | Phase 1 complete |
+| [x] 2.2 Add `prepare_mane` and `mane_analysis` rules | (same commit as 2.1) | 2.1 |
+| [x] 2.3 Add `align` rule (per sample, per mode) | (same commit as 2.1) | 2.2 |
+| [x] 2.4 Add `sort_bam` and `write_bam_list` rules | (same commit as 2.1) | 2.3 |
+| [x] 2.5 Add `extract_junctions` rule (all 4 mode×style combinations) | (same commit as 2.1) | 2.4 |
+| [x] 2.6 Add `sample_analysis` rule | (same commit as 2.1) | 2.5 |
+| [x] 2.7 Add `mane_validated` and `mane_non_canonical` rules | (same commit as 2.1) | 2.6 |
+| [x] 2.8 Add `flank_junctions`, `build_blast_db`, and `conservation_blast` rules | (same commit as 2.1) | 2.7 |
+| [x] 2.9 Add `plot_conservation` rule; finalize `rule all` | (same commit as 2.1) | 2.8 |
+| [ ] 2.10 Dry-run and fix DAG errors | `snakemake: fix dry-run errors` | Snakemake installed on EC2 |
+| [ ] 2.11 Validate on test data with `--use-conda` | `validate: Phase 2 Snakemake test run passed` | 2.10 |
 
 ### Phase 3 Tasks (AWS EC2 Validation)
 
@@ -720,5 +720,6 @@ The project is complete when all of the following are true:
 - [x] Audit (Phase 0): repository audit complete — see this document
 - [x] Phase 1: Refactor — tasks 1.1–1.13 complete (commits 7ef7c7d–4fb1755 on dev);
       tasks 1.14 (test dataset) and 1.15 (end-to-end validation) pending real data
-- [ ] Phase 2: Snakemake
+- [x] Phase 2: Snakemake — `workflow/Snakefile` complete (tasks 2.1–2.9); dry-run (2.10) and
+      test-data validation (2.11) deferred to EC2 (Snakemake not installed locally)
 - [ ] Phase 3: AWS EC2 validation
