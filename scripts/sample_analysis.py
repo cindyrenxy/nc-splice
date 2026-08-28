@@ -1,0 +1,202 @@
+import argparse
+import logging
+import os
+import sys
+
+import pandas as pd
+import matplotlib.pyplot as plt
+from Bio import SeqIO
+from matplotlib.colors import LogNorm
+import seaborn as sns
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from helpers import plot
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [sample_analysis] %(message)s")
+log = logging.getLogger(__name__)
+
+plt.rc('font', size=12)
+plt.rc('axes', titlesize=16)
+plt.rc('axes', labelsize=16)
+plt.rc('xtick', labelsize=14)
+plt.rc('ytick', labelsize=14)
+plt.rc('figure', titlesize=16)
+
+
+def extract_pair_seqs(files):
+    """Extract donor/acceptor dinucleotide sequences from a tiecov junction BED."""
+    coords, ref, output = files
+    ref_genome = SeqIO.to_dict(SeqIO.parse(ref, "fasta"))
+
+    with open(coords) as f, open(output, "w") as out_f:
+        next(f)  # skip header
+        out_f.write("chrom\tstrand\tdonor\tacceptor\tcount\tattribute\n")
+        for line in f:
+            chrom, donor_start, acceptor_end, id_, count, strand = line.strip().split("\t")
+            donor_start, acceptor_end, count = int(donor_start), int(acceptor_end), int(count)
+
+            if count >= 100:  # min_junction_reads threshold — do NOT change silently
+                if strand == '+':
+                    donor_seq = ref_genome[chrom].seq[donor_start:donor_start + 2]
+                    acceptor_seq = ref_genome[chrom].seq[acceptor_end - 2:acceptor_end]
+                else:
+                    donor_seq = ref_genome[chrom].seq[acceptor_end - 2:acceptor_end].reverse_complement()
+                    acceptor_seq = ref_genome[chrom].seq[donor_start:donor_start + 2].reverse_complement()
+
+                attribute = (
+                    f'junction_id "{id_}"; '
+                    f'junction_start "{donor_start}"; '
+                    f'junction_end "{acceptor_end}"'
+                )
+                out_f.write(f"{chrom}\t{strand}\t{donor_seq}\t{acceptor_seq}\t{count}\t{attribute}\n")
+
+
+def data_processing(file):
+    df = pd.read_csv(file, sep='\t')
+    df["count"] = pd.to_numeric(df["count"], errors='coerce')
+    df["donor-acceptor"] = df["donor"] + "-" + df["acceptor"]
+    df = df[df["count"] >= 5]
+    result = df.groupby("donor-acceptor")["count"].sum().reset_index()
+    result.columns = ["donor-acceptor", "count"]
+    result = result.sort_values(by="count", ascending=False)
+    result["freq"] = result["count"] / result["count"].sum() * 100
+    return result
+
+
+def heatmap(data, title):
+    heatmap_data = data.pivot(index='donor', columns='acceptor', values='freq')
+    fig, ax = plt.subplots()
+    sns.heatmap(heatmap_data, cmap="YlGnBu", norm=LogNorm(), square=True)
+    ax.tick_params(axis='y', rotation=0)
+    ax.set_title(title)
+    ax.set_ylabel("Donor Dinucleotide")
+    ax.set_xlabel("Acceptor Dinucleotide")
+    fig.tight_layout()
+    return fig
+
+
+def read_analysis_result(default_dir, em_dir, genome):
+    """Extract and process junction sequences for one alignment-mode pair."""
+    default_csv = os.path.join(default_dir, "filtered_splice_pair_analysis.csv")
+    em_csv = os.path.join(em_dir, "filtered_splice_pair_analysis.csv")
+
+    if not (os.path.exists(default_csv) and os.path.exists(em_csv)):
+        default_cov_files = [
+            os.path.join(default_dir, "filtered.out.junctions.bed"),
+            genome,
+            os.path.join(default_dir, "filtered_splice_pair_seqs.txt"),
+        ]
+        em_cov_files = [
+            os.path.join(em_dir, "filtered.out.junctions.bed"),
+            genome,
+            os.path.join(em_dir, "filtered_splice_pair_seqs.txt"),
+        ]
+        extract_pair_seqs(default_cov_files)
+        extract_pair_seqs(em_cov_files)
+
+        # BUG FIX: was incorrectly reading from em_dir for default_result
+        default_result = data_processing(os.path.join(default_dir, "filtered_splice_pair_seqs.txt"))
+        em_result = data_processing(os.path.join(em_dir, "filtered_splice_pair_seqs.txt"))
+
+        default_result.to_csv(default_csv, sep='\t', index=False)
+        em_result.to_csv(em_csv, sep='\t', index=False)
+    else:
+        default_result = pd.read_csv(default_csv, sep='\t')
+        em_result = pd.read_csv(em_csv, sep='\t')
+
+    return default_result, em_result
+
+
+def select_mane_type(default_dir, em_dir, default_result, em_result, mane_analysis_csv):
+    """Filter to donor-acceptor pairs present in the MANE annotation."""
+    mane_junctions = pd.read_csv(mane_analysis_csv, sep='\t')
+
+    default_selected = default_result[
+        default_result["donor-acceptor"].isin(mane_junctions["donor-acceptor"])
+    ].sort_values(by="count", ascending=False)
+    default_selected.to_csv(
+        os.path.join(default_dir, "filtered_splice_pair_selected.csv"), sep='\t', index=False
+    )
+
+    em_selected = em_result[
+        em_result["donor-acceptor"].isin(mane_junctions["donor-acceptor"])
+    ].sort_values(by="count", ascending=False)
+    em_selected.to_csv(
+        os.path.join(em_dir, "filtered_splice_pair_selected.csv"), sep='\t', index=False
+    )
+
+    return default_selected, em_selected
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Analyze Geuvadis junction sequences across all four alignment modes."
+    )
+    parser.add_argument("--ref-default-dir", required=True,
+                        help="Junction dir: ref-guided / default mode")
+    parser.add_argument("--ref-em-dir", required=True,
+                        help="Junction dir: ref-guided / edge-matching mode")
+    parser.add_argument("--no-ref-default-dir", required=True,
+                        help="Junction dir: no-ref / default mode")
+    parser.add_argument("--no-ref-em-dir", required=True,
+                        help="Junction dir: no-ref / edge-matching mode")
+    parser.add_argument("--genome", required=True,
+                        help="GRCh38 reference FASTA")
+    parser.add_argument("--mane-analysis", required=True,
+                        help="splice_pair_analysis.csv from mane_analysis step")
+    parser.add_argument("--figures", required=True,
+                        help="Figures output directory")
+    args = parser.parse_args()
+
+    os.makedirs(args.figures, exist_ok=True)
+
+    log.info("Processing ref alignment modes...")
+    default_result, em_result = read_analysis_result(
+        args.ref_default_dir, args.ref_em_dir, args.genome
+    )
+
+    log.info("Processing no-ref alignment modes...")
+    default_no_ref_result, em_no_ref_result = read_analysis_result(
+        args.no_ref_default_dir, args.no_ref_em_dir, args.genome
+    )
+
+    for result in [default_result, em_result, default_no_ref_result, em_no_ref_result]:
+        result[["donor", "acceptor"]] = result['donor-acceptor'].str.split('-', expand=True)
+
+    for fig_data, title, fname in [
+        (default_result,       "Default mode, with reference",    "filtered_sample_heatmap_default.png"),
+        (em_result,            "Edge-matching mode, with reference", "filtered_sample_heatmap_em.png"),
+        (default_no_ref_result,"Default mode, no reference",      "filtered_sample_heatmap_default_no_ref.png"),
+        (em_no_ref_result,     "Edge-matching mode, no reference", "filtered_sample_heatmap_em_no_ref.png"),
+    ]:
+        fig = heatmap(fig_data, title)
+        fig.savefig(os.path.join(args.figures, fname), dpi=300)
+        plt.close(fig)
+        log.info("Saved %s", fname)
+
+    log.info("Selecting MANE-validated junction types...")
+    default_selected, em_selected = select_mane_type(
+        args.ref_default_dir, args.ref_em_dir,
+        default_result, em_result, args.mane_analysis
+    )
+    default_no_ref_selected, em_no_ref_selected = select_mane_type(
+        args.no_ref_default_dir, args.no_ref_em_dir,
+        default_no_ref_result, em_no_ref_result, args.mane_analysis
+    )
+
+    for selected, title, fname in [
+        (default_selected,       "Default mode, with reference",    "filtered_sample_analysis_default.png"),
+        (em_selected,            "Edge-matching mode, with reference", "filtered_sample_analysis_em.png"),
+        (default_no_ref_selected,"Default mode, no reference",      "filtered_sample_analysis_default_no_ref.png"),
+        (em_no_ref_selected,     "Edge-matching mode, no reference", "filtered_sample_analysis_em_no_ref.png"),
+    ]:
+        fig, ax = plt.subplots()
+        ax = plot(selected, ax, title)
+        fig.tight_layout()
+        fig.savefig(os.path.join(args.figures, fname), dpi=300)
+        plt.close(fig)
+        log.info("Saved %s", fname)
+
+
+if __name__ == "__main__":
+    main()
