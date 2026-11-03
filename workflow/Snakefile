@@ -15,7 +15,9 @@ All file paths are relative to the project root (where snakemake is invoked).
 
 import os
 
-configfile: "../config/config.yaml"
+# NOTE: Snakemake resolves `configfile:` relative to the working directory (the
+# repo root), not relative to this Snakefile. `--configfile` overrides it.
+configfile: "config/config.yaml"
 
 # ── Derived constants ──────────────────────────────────────────────────────────
 # The Snakefile lives in workflow/; scripts live in scripts/ one level up.
