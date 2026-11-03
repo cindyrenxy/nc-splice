@@ -44,6 +44,9 @@ MOUSE_FA = config["mouse_fasta"]
 # The genome-only HISAT2 index does not depend on the annotation, so it lives
 # outside results/{run_name}/ and is shared by every annotation run (v37, v42).
 NO_REF_INDEX_DIR = config.get("no_ref_index_dir", "data/indexes/hisat2_no_ref")
+# BLAST databases are annotation-independent and shared across runs. Configurable
+# so that test runs never overwrite production databases.
+BLAST_DB_DIR = config.get("blast_db_dir", "data/blast_db")
 
 R = f"results/{RUN}"
 F = f"figures/{RUN}"
@@ -101,8 +104,8 @@ rule indexes:
     input:
         f"{R}/alignment/hisat2_index_ref/hg38.1.ht2",
         f"{NO_REF_INDEX_DIR}/hg38.1.ht2",
-        "data/blast_db/chimp_db/chimp_db.nhr",
-        "data/blast_db/mouse_db/mouse_db.nhr",
+        f"{BLAST_DB_DIR}/chimp_db/chimp_db.njs",
+        f"{BLAST_DB_DIR}/mouse_db/mouse_db.njs",
 
 
 # ── prepare_mane ──────────────────────────────────────────────────────────────
@@ -554,7 +557,9 @@ rule build_blast_db:
     input:
         fa = lambda wc: BLAST_FA[wc.species],
     output:
-        sentinel = "data/blast_db/{species}_db/{species}_db.nhr",
+        # .njs is written once per BLAST v5 database (also for multi-volume DBs,
+        # where .nhr would be split into .00.nhr, .01.nhr, ...).
+        sentinel = f"{BLAST_DB_DIR}/{{species}}_db/{{species}}_db.njs",
     log:
         f"{L}/blast_db_{{species}}.log",
     benchmark:
@@ -562,8 +567,8 @@ rule build_blast_db:
     resources:
         mem_mb = M_BLASTDB,
     params:
-        db_prefix = "data/blast_db/{species}_db/{species}_db",
-        db_dir    = "data/blast_db/{species}_db",
+        db_prefix = f"{BLAST_DB_DIR}/{{species}}_db/{{species}}_db",
+        db_dir    = f"{BLAST_DB_DIR}/{{species}}_db",
     conda:
         "../envs/nc-splice.yaml"
     shell:
@@ -580,8 +585,8 @@ rule conservation_blast:
     input:
         jxn_bed   = f"{R}/conservation/{{suffix}}/conserved_junctions.bed",
         genome    = GENOME,
-        chimp_db  = "data/blast_db/chimp_db/chimp_db.nhr",
-        mouse_db  = "data/blast_db/mouse_db/mouse_db.nhr",
+        chimp_db  = f"{BLAST_DB_DIR}/chimp_db/chimp_db.njs",
+        mouse_db  = f"{BLAST_DB_DIR}/mouse_db/mouse_db.njs",
     output:
         fa           = f"{R}/conservation/{{suffix}}/conserved_junctions.fa",
         chimp_tsv    = f"{R}/conservation/{{suffix}}/chimp_blast_results.tsv",
@@ -594,8 +599,8 @@ rule conservation_blast:
         f"{B}/blast_{{suffix}}.tsv"
     params:
         evalue    = EVALUE,
-        chimp_db  = "data/blast_db/chimp_db/chimp_db",
-        mouse_db  = "data/blast_db/mouse_db/mouse_db",
+        chimp_db  = f"{BLAST_DB_DIR}/chimp_db/chimp_db",
+        mouse_db  = f"{BLAST_DB_DIR}/mouse_db/mouse_db",
         outdir    = f"{R}/conservation/{{suffix}}",
     conda:
         "../envs/nc-splice.yaml"

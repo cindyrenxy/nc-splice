@@ -13,6 +13,8 @@ mouse_fasta:  "data/refs/GRCm39.genome.fa"
 fastq_dir:    "/data/geuvadis/fastq"
 # Genome-only HISAT2 index (annotation-independent; shared by all runs)
 no_ref_index_dir: "data/indexes/hisat2_no_ref"
+# BLAST databases for chimp/mouse (annotation-independent; shared by all runs)
+blast_db_dir: "data/blast_db"
 
 # --- Tool paths (override if not on PATH) ---
 tiebrush_bin:  "tiebrush"

@@ -16,8 +16,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/load_config.sh" "$CONFIG"
 
 CONS_DIR="results/${RUN_NAME}/conservation"
-CHIMP_DB_DIR="data/blast_db/chimp_db"
-MOUSE_DB_DIR="data/blast_db/mouse_db"
+BLAST_DB_ROOT="${BLAST_DB_DIR:-data/blast_db}"
+CHIMP_DB_DIR="${BLAST_DB_ROOT}/chimp_db"
+MOUSE_DB_DIR="${BLAST_DB_ROOT}/mouse_db"
 
 # Build BLAST databases if not already present (annotation-independent; reused across runs)
 if [[ -z "$(ls -A "$CHIMP_DB_DIR" 2>/dev/null)" ]]; then
