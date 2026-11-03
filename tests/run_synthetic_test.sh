@@ -137,6 +137,65 @@ echo "  CHAR  hisat2 2.2.1 AS/YS score tags differ between -p 1 and -p >1 on ${n
 echo "        (non-canonical spliced reads: AS:i:0 single-threaded vs AS:i:-12 multi-threaded;"
 echo "         not used by tiebrush/tiecov or any downstream step)"
 
+step "10. Data-preparation stage through Snakemake (file:// 'remote', no network)"
+# Same synthetic data, but obtained via the production download rules: manifest
+# with per-mate URL + MD5, gzipped references with MD5, verify_fastq_md5 gating align.
+REMOTE=/tmp/ncs_remote; rm -rf "$REMOTE"; mkdir -p "$REMOTE"
+cp tests/synthetic/data/fastq/*.fastq.gz "$REMOTE"/
+for f in genome.fa annotation.gtf chimp.fa mouse.fa; do gzip -n -c "tests/synthetic/data/$f" > "$REMOTE/$f.gz"; done
+python3 - "$REMOTE" <<'PY'
+import hashlib, os, sys
+r = sys.argv[1]
+md5 = lambda p: hashlib.md5(open(p, "rb").read()).hexdigest()
+cols = ["sample", "run_accession", "sample_alias", "library_layout", "read_pairs", "bases",
+        "fastq_1_url", "fastq_1_md5", "fastq_1_bytes", "fastq_2_url", "fastq_2_md5", "fastq_2_bytes"]
+with open("config/samples.synthetic_remote.tsv", "w") as fh:
+    fh.write("\t".join(cols) + "\n")
+    for s in ("1", "2"):
+        f1, f2 = (f"{r}/SYN0{s}_{m}.fastq.gz" for m in (1, 2))
+        fh.write("\t".join([s, f"SYN0{s}", "synthetic", "PAIRED", "0", "0",
+                            "file://" + f1, md5(f1), str(os.path.getsize(f1)),
+                            "file://" + f2, md5(f2), str(os.path.getsize(f2))]) + "\n")
+cfg = open("config/config.synthetic.yaml").read()
+cfg = cfg.replace('run_name: "synthetic"', 'run_name: "synthetic_dl"')
+for key, name in [("genome_fasta", "genome.fa"), ("annotation_gtf", "annotation.gtf"),
+                  ("chimp_fasta", "chimp.fa"), ("mouse_fasta", "mouse.fa")]:
+    cfg = cfg.replace(f'"tests/synthetic/data/{name}"', f'"results/synthetic_dl/refs/{name}"')
+cfg = cfg.replace('fastq_dir:    "tests/synthetic/data/fastq"', 'fastq_dir:    "results/synthetic_dl/fastq"')
+cfg = cfg.replace("results/synthetic/indexes", "results/synthetic_dl/indexes").replace(
+    "results/synthetic/blast_db", "results/synthetic_dl/blast_db")
+cfg += '\nsample_manifest: "config/samples.synthetic_remote.tsv"\n'
+for key, name in [("genome", "genome.fa"), ("annotation", "annotation.gtf"),
+                  ("chimp", "chimp.fa"), ("mouse", "mouse.fa")]:
+    cfg += f'{key}_url: "file://{r}/{name}.gz"\n{key}_md5: "{md5(f"{r}/{name}.gz")}"\n'
+open("config/config.synthetic_dl.yaml", "w").write(cfg)
+PY
+DL=(snakemake --configfile config/config.synthetic_dl.yaml --cores 4)
+# Pre-seed a truncated partial download: must be resumed, not trusted.
+mkdir -p results/synthetic_dl/fastq
+head -c 4000 "$REMOTE/SYN01_1.fastq.gz" > results/synthetic_dl/fastq/SYN01_1.fastq.gz.part
+"${DL[@]}" -n download > /tmp/ncs_dlplan.log 2>&1 || true
+n_dl=$(awk '$1=="download_fastq"{print $2; exit}' /tmp/ncs_dlplan.log)
+n_ref=$(grep -cE '^download_(genome|annotation|chimp|mouse) ' /tmp/ncs_dlplan.log || true)
+[[ "$n_dl" == "4" && "$n_ref" -ge 4 ]] && ok "download target plans 4 FASTQ + 4 reference downloads" \
+    || bad "download plan: fastq='$n_dl' refs='$n_ref'"
+if "${DL[@]}" download > /tmp/ncs_dl.log 2>&1; then ok "snakemake download completed"; else bad "snakemake download"; tail -20 /tmp/ncs_dl.log; fi
+grep -q "resuming" logs/synthetic_dl/download_fastq_1_1.log && ok "pre-existing .part was resumed" || bad "partial file not resumed"
+cmp -s results/synthetic_dl/fastq/SYN01_1.fastq.gz "$REMOTE/SYN01_1.fastq.gz" && ok "resumed FASTQ byte-identical to source" || bad "resumed FASTQ differs"
+ls results/synthetic_dl/qc/fastq_md5/*.ok 2>/dev/null | wc -l | grep -q '^ *4$' && ok "4 FASTQ MD5 verification markers written" || bad "md5 markers missing"
+if "${DL[@]}" > /tmp/ncs_dlrun.log 2>&1; then ok "full analysis on downloaded data completed"; else bad "analysis after download"; tail -20 /tmp/ncs_dlrun.log; fi
+cmp -s <(cd results/synthetic_dl && find junctions mane conservation -type f \( -name '*.bed' -o -name '*.csv' -o -name '*.txt' -o -name '*.tsv' \) -not -name '*detailed*' -not -name 'mane.gtf' -print0 | sort -z | xargs -0 md5sum) \
+       <(cd results/synthetic && find junctions mane conservation -type f \( -name '*.bed' -o -name '*.csv' -o -name '*.txt' -o -name '*.tsv' \) -not -name '*detailed*' -not -name 'mane.gtf' -print0 | sort -z | xargs -0 md5sum) \
+    && ok "results from downloaded inputs identical to direct-input run" || bad "download-path results differ"
+# Corrupted remote file: verification must fail and leave no FASTQ behind.
+rm -f results/synthetic_dl/fastq/SYN02_2.fastq.gz results/synthetic_dl/qc/fastq_md5/SYN02_2.ok
+printf 'corrupted' >> "$REMOTE/SYN02_2.fastq.gz"
+if "${DL[@]}" download > /tmp/ncs_dlbad.log 2>&1; then bad "corrupted download was accepted"
+else
+    grep -q "MISMATCH" logs/synthetic_dl/download_fastq_2_2.log && [[ ! -e results/synthetic_dl/fastq/SYN02_2.fastq.gz ]] \
+        && ok "corrupted remote: MD5 mismatch, job failed, no FASTQ left behind" || bad "corruption handling"
+fi
+
 echo
 echo "=== SUMMARY: ${pass} passed, ${fail} failed (work dir: ${WORK}) ==="
 [[ $fail -eq 0 ]]
