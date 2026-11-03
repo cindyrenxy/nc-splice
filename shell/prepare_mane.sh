@@ -15,6 +15,11 @@ done
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/load_config.sh" "$CONFIG"
 
+# GNU tools required: gawk (3-arg match) and GNU grep (-P). Both are in
+# envs/nc-splice.yaml / the Docker image; BSD (macOS) and mawk (Ubuntu) versions fail.
+command -v gawk >/dev/null || { echo "ERROR: gawk is required" >&2; exit 1; }
+echo x | grep -qP 'x' 2>/dev/null || { echo "ERROR: GNU grep with -P support is required" >&2; exit 1; }
+
 MANE_DIR="results/${RUN_NAME}/mane"
 mkdir -p "$MANE_DIR"
 
@@ -32,7 +37,7 @@ echo "[prepare_mane]   → ${MANE_DIR}/mane.gene_ids.txt ($(wc -l < "${MANE_DIR}
 echo "[prepare_mane] Extracting MANE Select gene BED coordinates..."
 awk -F '\t' '$3 == "gene"' "$ANNOTATION_GTF" \
     | grep -Ff "${MANE_DIR}/mane.gene_ids.txt" \
-    | awk -F '\t' '{match($9, /gene_id "([^"]+)"/, a); print $1, $4-1, $5, $7, a[1]}' OFS="\t" \
+    | gawk -F '\t' '{match($9, /gene_id "([^"]+)"/, a); print $1, $4-1, $5, $7, a[1]}' OFS="\t" \
     | sort | uniq | sort -k1,1 -k2,2n > "${MANE_DIR}/mane.genes.bed"
 echo "[prepare_mane]   → ${MANE_DIR}/mane.genes.bed ($(wc -l < "${MANE_DIR}/mane.genes.bed") genes)"
 
