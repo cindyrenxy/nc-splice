@@ -43,6 +43,23 @@ MOUSE_FA = config["mouse_fasta"]
 R = f"results/{RUN}"
 F = f"figures/{RUN}"
 L = f"logs/{RUN}"
+B = f"logs/{RUN}/benchmarks"   # per-job runtime / max RSS (snakemake benchmark TSVs)
+
+# Compute resources (flat config keys; defaults sized for the full human run).
+def _res(key, default):
+    return int(config.get(key, default))
+
+T_INDEX     = _res("threads_index", 8)
+T_ALIGN     = _res("threads_align", 8)
+T_SORT      = _res("threads_sort", 4)
+T_SAMTOOLS  = _res("threads_samtools_view", 4)
+M_INDEX_REF = _res("mem_mb_index_ref", 200000)  # hisat2-build --ss --exon (HISAT2 manual: ~200 GB human)
+M_INDEX_NR  = _res("mem_mb_index_no_ref", 16000)
+M_ALIGN     = _res("mem_mb_align", 16000)
+M_SORT      = _res("mem_mb_sort", 8000)
+M_TIEBRUSH  = _res("mem_mb_tiebrush", 32000)    # not yet measured — see benchmarks
+M_PYTHON    = _res("mem_mb_python", 16000)      # SeqIO.to_dict loads the whole genome
+M_BLASTDB   = _res("mem_mb_blastdb", 8000)
 
 
 # ── rule all (final targets) ───────────────────────────────────────────────────
@@ -120,6 +137,10 @@ rule mane_analysis:
         figure       = f"{F}/GENCODE_{RUN.upper()}.png",
     log:
         f"{L}/mane_analysis.log",
+    benchmark:
+        f"{B}/mane_analysis.tsv"
+    resources:
+        mem_mb = M_PYTHON,
     conda:
         "../envs/nc-splice.yaml"
     params:
@@ -150,6 +171,11 @@ rule build_index_ref:
         exons = f"{R}/alignment/hisat2_index_ref/exons.txt",
     log:
         f"{L}/hisat2_index_ref.log",
+    benchmark:
+        f"{B}/hisat2_index_ref.tsv"
+    threads: T_INDEX
+    resources:
+        mem_mb = M_INDEX_REF,
     params:
         index_prefix = f"{R}/alignment/hisat2_index_ref/hg38",
         index_dir    = f"{R}/alignment/hisat2_index_ref",
@@ -158,7 +184,7 @@ rule build_index_ref:
         mkdir -p {params.index_dir}
         hisat2_extract_splice_sites.py {input.gtf} > {output.ss} 2>{log}
         hisat2_extract_exons.py        {input.gtf} > {output.exons} 2>>{log}
-        hisat2-build \
+        hisat2-build -p {threads} \
             --ss   {output.ss} \
             --exon {output.exons} \
             {input.genome} {params.index_prefix} 2>>{log}
@@ -174,13 +200,18 @@ rule build_index_no_ref:
         index = f"{R}/alignment/hisat2_index_no_ref/hg38.1.ht2",
     log:
         f"{L}/hisat2_index_no_ref.log",
+    benchmark:
+        f"{B}/hisat2_index_no_ref.tsv"
+    threads: T_INDEX
+    resources:
+        mem_mb = M_INDEX_NR,
     params:
         index_prefix = f"{R}/alignment/hisat2_index_no_ref/hg38",
         index_dir    = f"{R}/alignment/hisat2_index_no_ref",
     shell:
         """
         mkdir -p {params.index_dir}
-        hisat2-build {input.genome} {params.index_prefix} 2>{log}
+        hisat2-build -p {threads} {input.genome} {params.index_prefix} 2>{log}
         """
 
 
@@ -207,13 +238,20 @@ rule align:
         sam = f"{R}/alignment/{{mode}}/{PREFIX}{{sample}}.sam",
     log:
         f"{L}/align_{{mode}}_{{sample}}.log",
+    benchmark:
+        f"{B}/align_{{mode}}_{{sample}}.tsv"
+    threads: T_ALIGN
+    resources:
+        mem_mb = M_ALIGN,
     params:
         index_prefix = _index_prefix,
         outdir       = f"{R}/alignment/{{mode}}",
     shell:
         """
         mkdir -p {params.outdir}
-        hisat2 -x {params.index_prefix} \
+        # -p only parallelises; --reorder keeps SAM record order identical to the
+        # original single-threaded runs (alignments themselves do not depend on -p).
+        hisat2 -p {threads} --reorder -x {params.index_prefix} \
             -1 {input.r1} -2 {input.r2} \
             -S {output.sam} 2>{log}
         """
@@ -229,12 +267,17 @@ rule sort_bam:
         bai = f"{R}/alignment/{{mode}}_sorted/{PREFIX}{{sample}}.sorted.bam.bai",
     log:
         f"{L}/sort_{{mode}}_{{sample}}.log",
+    benchmark:
+        f"{B}/sort_{{mode}}_{{sample}}.tsv"
+    threads: T_SORT
+    resources:
+        mem_mb = M_SORT,
     params:
         outdir = f"{R}/alignment/{{mode}}_sorted",
     shell:
         """
         mkdir -p {params.outdir}
-        samtools sort -o {output.bam} {input.sam} 2>{log}
+        samtools sort -@ {threads} -o {output.bam} {input.sam} 2>{log}
         samtools index {output.bam} 2>>{log}
         """
 
@@ -268,6 +311,11 @@ rule extract_junctions:
         junctions = f"{R}/junctions/{{mode}}/{{style}}/filtered.out.junctions.bed",
     log:
         f"{L}/junctions_{{mode}}_{{style}}.log",
+    benchmark:
+        f"{B}/junctions_{{mode}}_{{style}}.tsv"
+    threads: T_SAMTOOLS
+    resources:
+        mem_mb = M_TIEBRUSH,
     params:
         tiebrush = TIEBRUSH,
         tiecov   = TIECOV,
@@ -280,7 +328,7 @@ rule extract_junctions:
             {params.tiebrush} -E \
                 -o {params.outdir}/merged.bam \
                 {input.bam_list} 2>{log}
-            samtools view -@ 4 -b -L {input.mane_bed} \
+            samtools view -@ {threads} -b -L {input.mane_bed} \
                 {params.outdir}/merged.bam \
                 -o {params.outdir}/filtered_merged.bam 2>>{log}
             {params.tiecov} \
@@ -297,7 +345,7 @@ rule extract_junctions:
             {params.tiebrush} \
                 -o {params.outdir}/merged_default.bam \
                 {input.bam_list} 2>{log}
-            samtools view -@ 4 -b -L {input.mane_bed} \
+            samtools view -@ {threads} -b -L {input.mane_bed} \
                 {params.outdir}/merged_default.bam \
                 -o {params.outdir}/filtered_merged_default.bam 2>>{log}
             {params.tiecov} \
@@ -347,6 +395,10 @@ rule sample_analysis:
         analysis_em_no_ref      = f"{F}/filtered_sample_analysis_em_no_ref.png",
     log:
         f"{L}/sample_analysis.log",
+    benchmark:
+        f"{B}/sample_analysis.tsv"
+    resources:
+        mem_mb = M_PYTHON,
     conda:
         "../envs/nc-splice.yaml"
     params:
@@ -470,6 +522,10 @@ rule build_blast_db:
         sentinel = "data/blast_db/{species}_db/{species}_db.nhr",
     log:
         f"{L}/blast_db_{{species}}.log",
+    benchmark:
+        f"{B}/blast_db_{{species}}.tsv"
+    resources:
+        mem_mb = M_BLASTDB,
     params:
         db_prefix = "data/blast_db/{species}_db/{species}_db",
         db_dir    = "data/blast_db/{species}_db",
@@ -497,6 +553,8 @@ rule conservation_blast:
         mouse_detail = f"{R}/conservation/{{suffix}}/mouse_detailed_alignment.txt",
     log:
         f"{L}/blast_{{suffix}}.log",
+    benchmark:
+        f"{B}/blast_{{suffix}}.tsv"
     params:
         evalue    = EVALUE,
         chimp_db  = "data/blast_db/chimp_db/chimp_db",

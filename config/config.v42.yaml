@@ -27,3 +27,19 @@ flank_bp: 50
 blast_evalue: "1e-5"
 strong_conservation_threshold: "1e-40"
 moderate_conservation_threshold: "1e-10"
+
+# --- Compute resources (per-rule threads / memory; tune to the instance) ---
+# Values are scheduling limits for Snakemake (--cores / --resources mem_mb=...),
+# not biological parameters. mem_mb_index_ref follows the HISAT2 manual (~200 GB
+# for a human genome with --ss/--exon); others are estimates until benchmarked.
+threads_index: 8
+threads_align: 8
+threads_sort: 4
+threads_samtools_view: 4
+mem_mb_index_ref: 200000
+mem_mb_index_no_ref: 16000
+mem_mb_align: 16000
+mem_mb_sort: 8000
+mem_mb_tiebrush: 32000
+mem_mb_python: 16000
+mem_mb_blastdb: 8000
