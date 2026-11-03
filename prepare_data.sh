@@ -1,4 +1,10 @@
 #!/usr/bin/env bash
+# SUPERSEDED by the Snakemake data-preparation stage (`snakemake download`), which
+# verifies every file against config/samples.tsv / reference MD5s and resumes partial
+# downloads. Kept for reference; this script does no checksum verification, and its
+# chimp note (GCA_028858775.2) does not match the RefSeq assembly used historically
+# (GCF_028858775.2, see config/config.yaml).
+#
 # Tier 1 data preparation — annotation-independent, run once.
 # Downloads reference genomes, GENCODE annotations, and Geuvadis FASTQs.
 # Edit the paths below to match your storage layout before running.
