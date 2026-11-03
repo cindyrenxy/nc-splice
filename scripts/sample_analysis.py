@@ -65,6 +65,17 @@ def data_processing(file):
 
 
 def heatmap(data, title):
+    if data.empty:
+        # No junctions passed the read-support filter: placeholder figure so the
+        # declared output exists. Non-empty heatmaps are unchanged.
+        fig, ax = plt.subplots()
+        ax.text(0.5, 0.5, "No junctions passed filter", ha="center", va="center",
+                transform=ax.transAxes)
+        ax.set_title(title)
+        ax.set_ylabel("Donor Dinucleotide")
+        ax.set_xlabel("Acceptor Dinucleotide")
+        fig.tight_layout()
+        return fig
     heatmap_data = data.pivot(index='donor', columns='acceptor', values='freq')
     fig, ax = plt.subplots()
     sns.heatmap(heatmap_data, cmap="YlGnBu", norm=LogNorm(), square=True)
@@ -184,6 +195,10 @@ def main():
     )
 
     for result in [default_result, em_result, default_no_ref_result, em_no_ref_result]:
+        if result.empty:  # str.split(expand=True) yields no columns on empty input
+            result["donor"] = pd.Series(dtype=object)
+            result["acceptor"] = pd.Series(dtype=object)
+            continue
         result[["donor", "acceptor"]] = result['donor-acceptor'].str.split('-', expand=True)
 
     for fig_data, title, fname in [
@@ -214,7 +229,16 @@ def main():
         (em_no_ref_selected,     "Edge-matching mode, no reference", "filtered_sample_analysis_em_no_ref.png"),
     ]:
         fig, ax = plt.subplots()
-        ax = plot(selected, ax, title)
+        if selected.empty:
+            # helpers.plot() uses a log y-axis, which fails without data; write a
+            # placeholder so the declared output exists. Non-empty plots unchanged.
+            ax.text(0.5, 0.5, "No junctions passed filter", ha="center", va="center",
+                    transform=ax.transAxes)
+            ax.set_title(title)
+            ax.set_xlabel("Donor-Acceptor Pair")
+            ax.set_ylabel("Frequency")
+        else:
+            ax = plot(selected, ax, title)
         fig.tight_layout()
         fig.savefig(os.path.join(args.figures, fname), dpi=300)
         plt.close(fig)

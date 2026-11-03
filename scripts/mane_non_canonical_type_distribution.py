@@ -28,6 +28,19 @@ def extract_validated_junctions(mane_pairs, em_dir):
     df_selected = df[["donor-acceptor", "count"]]
 
     fig, ax = plt.subplots()
+    if df_selected.empty:
+        # No MANE non-canonical pair types among the filtered junctions: write a
+        # placeholder so the declared output exists. Non-empty plots unchanged.
+        log.warning("No MANE non-canonical junction types in %s", em_dir)
+        ax.text(0.5, 0.5, "No non-canonical junctions", ha="center", va="center",
+                transform=ax.transAxes)
+        ax.set_xlabel("Donor-acceptor dinucleotides")
+        ax.set_ylabel("Read count")
+        ax.set_title(
+            "Edge-matching, no reference" if "no_ref" in em_dir else "Edge-matching, with reference"
+        )
+        fig.tight_layout()
+        return fig
     sns.boxplot(x=df_selected["donor-acceptor"], y=df_selected["count"])
     ax.set_xlabel("Donor-acceptor dinucleotides")
     ax.set_ylabel("Read count")

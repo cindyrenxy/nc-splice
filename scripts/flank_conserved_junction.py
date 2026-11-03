@@ -12,6 +12,7 @@ def flank(input_csv, output_bed, flank_bp):
     """Write a BED file with ±flank_bp windows around each junction's donor and acceptor."""
     os.makedirs(os.path.dirname(output_bed) or '.', exist_ok=True)
 
+    n_written = 0
     with open(input_csv) as infile, open(output_bed, "w") as outfile:
         reader = csv.DictReader(infile, delimiter="\t")
         for i, row in enumerate(reader, 1):
@@ -30,8 +31,11 @@ def flank(input_csv, output_bed, flank_bp):
                 f"{chrom}\t{max(end - flank_bp, 0)}\t{end + flank_bp}"
                 f"\tjunction{i}_end\n"
             )
+            n_written = i
 
-    log.info("Wrote %d junction pairs to %s", i, output_bed)
+    # An empty input (no conserved non-canonical junctions) yields an empty BED;
+    # downstream bedtools/blastn handle empty input and produce empty results.
+    log.info("Wrote %d junction pairs to %s", n_written, output_bed)
 
 
 def main():

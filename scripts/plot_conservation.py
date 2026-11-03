@@ -18,7 +18,14 @@ plt.rc('ytick', labelsize=14)
 plt.rc('figure', titlesize=16)
 
 
+SELECTED_COLUMNS = ["junction_id", "type", "coords", "evalue", "junction_num"]
+
+
 def data_processing(file):
+    # blastn writes a zero-byte TSV when there are no queries or no hits.
+    if os.path.getsize(file) == 0:
+        log.warning("No BLAST hits in %s", file)
+        return pd.DataFrame(columns=SELECTED_COLUMNS)
     score = pd.read_csv(file, sep='\t', header=None)
     score.columns = [
         "qseqid", "sseqid", "pident", "length", "mismatch",
@@ -52,6 +59,19 @@ def plot_conservation_multi_species(cons_dir, figures, strong_threshold, moderat
         (mouse_selected, "Mouse", f"mouse_eval{suffix}.png"),
     ]:
         fig, ax = plt.subplots(figsize=(12, 6))
+        if selected.empty:
+            # Placeholder so the declared output exists; non-empty plots unchanged.
+            ax.text(0.5, 0.5, "No BLAST hits", ha="center", va="center",
+                    transform=ax.transAxes)
+            ax.set_xlabel("Arbitrary junction number")
+            fig.suptitle(f"BLAST e-value for splice site in {species}")
+            ax.set_title(subtitle)
+            fig.tight_layout()
+            out = os.path.join(figures, fname)
+            fig.savefig(out, dpi=300)
+            plt.close(fig)
+            log.info("Saved %s (no hits)", out)
+            continue
         sns.barplot(data=selected, x="junction_num", y="evalue", hue="type")
         ax.axhline(y=strong_threshold, color='red', linestyle='--', linewidth=1,
                    label=f'E={strong_threshold}')
