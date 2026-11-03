@@ -342,6 +342,10 @@ rule extract_junctions:
     """Merge BAMs with TieBrush, filter to MANE regions, extract junction BED with TieCov."""
     input:
         bam_list = f"{R}/alignment/{{mode}}_sorted/bam_list.txt",
+        # TieBrush reads the BAMs named in bam_list.txt; declare them as inputs too,
+        # so a missing/regenerated BAM is rebuilt before (and triggers) this rule.
+        bams     = expand(f"{R}/alignment/{{mode}}_sorted/{PREFIX}{{sample}}.sorted.bam",
+                          sample=SAMPLES, allow_missing=True),
         mane_bed = f"{R}/mane/mane.genes.bed",
     output:
         junctions = f"{R}/junctions/{{mode}}/{{style}}/filtered.out.junctions.bed",
