@@ -1,0 +1,4 @@
+# The image contains software only; the repo is bind-mounted at run time.
+# Keep the build context to the env lock files.
+*
+!envs/
