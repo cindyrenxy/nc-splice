@@ -39,6 +39,9 @@ STRONG   = str(config["strong_conservation_threshold"])
 MODERATE = str(config["moderate_conservation_threshold"])
 CHIMP_FA = config["chimp_fasta"]
 MOUSE_FA = config["mouse_fasta"]
+# The genome-only HISAT2 index does not depend on the annotation, so it lives
+# outside results/{run_name}/ and is shared by every annotation run (v37, v42).
+NO_REF_INDEX_DIR = config.get("no_ref_index_dir", "data/indexes/hisat2_no_ref")
 
 R = f"results/{RUN}"
 F = f"figures/{RUN}"
@@ -84,6 +87,20 @@ rule all:
         f"{F}/mouse_eval.png",
         f"{F}/chimp_eval_no_ref.png",
         f"{F}/mouse_eval_no_ref.png",
+
+
+localrules: all, indexes, write_bam_list
+
+
+# ── indexes (target only) ────────────────────────────────────────────────────
+# Build every index/database without aligning, e.g. once on a high-memory EC2
+# instance:  snakemake indexes --cores 16 --resources mem_mb=240000
+rule indexes:
+    input:
+        f"{R}/alignment/hisat2_index_ref/hg38.1.ht2",
+        f"{NO_REF_INDEX_DIR}/hg38.1.ht2",
+        "data/blast_db/chimp_db/chimp_db.nhr",
+        "data/blast_db/mouse_db/mouse_db.nhr",
 
 
 # ── prepare_mane ──────────────────────────────────────────────────────────────
@@ -197,7 +214,7 @@ rule build_index_no_ref:
     input:
         genome = GENOME,
     output:
-        index = f"{R}/alignment/hisat2_index_no_ref/hg38.1.ht2",
+        index = f"{NO_REF_INDEX_DIR}/hg38.1.ht2",
     log:
         f"{L}/hisat2_index_no_ref.log",
     benchmark:
@@ -206,8 +223,8 @@ rule build_index_no_ref:
     resources:
         mem_mb = M_INDEX_NR,
     params:
-        index_prefix = f"{R}/alignment/hisat2_index_no_ref/hg38",
-        index_dir    = f"{R}/alignment/hisat2_index_no_ref",
+        index_prefix = f"{NO_REF_INDEX_DIR}/hg38",
+        index_dir    = NO_REF_INDEX_DIR,
     shell:
         """
         mkdir -p {params.index_dir}
@@ -219,13 +236,13 @@ rule build_index_no_ref:
 def _index_sentinel(wc):
     if wc.mode == "ref":
         return f"{R}/alignment/hisat2_index_ref/hg38.1.ht2"
-    return f"{R}/alignment/hisat2_index_no_ref/hg38.1.ht2"
+    return f"{NO_REF_INDEX_DIR}/hg38.1.ht2"
 
 
 def _index_prefix(wc):
     if wc.mode == "ref":
         return f"{R}/alignment/hisat2_index_ref/hg38"
-    return f"{R}/alignment/hisat2_index_no_ref/hg38"
+    return f"{NO_REF_INDEX_DIR}/hg38"
 
 
 rule align:
@@ -235,7 +252,8 @@ rule align:
         r2      = lambda wc: f"{FASTQ}/{PREFIX}{wc.sample}_2.fastq.gz",
         index   = _index_sentinel,
     output:
-        sam = f"{R}/alignment/{{mode}}/{PREFIX}{{sample}}.sam",
+        # temp(): ~15-35 GB per real sample; deleted once sorted (keep with --notemp).
+        sam = temp(f"{R}/alignment/{{mode}}/{PREFIX}{{sample}}.sam"),
     log:
         f"{L}/align_{{mode}}_{{sample}}.log",
     benchmark:
@@ -265,6 +283,9 @@ rule sort_bam:
     output:
         bam = f"{R}/alignment/{{mode}}_sorted/{PREFIX}{{sample}}.sorted.bam",
         bai = f"{R}/alignment/{{mode}}_sorted/{PREFIX}{{sample}}.sorted.bam.bai",
+    # Higher priority than align: sort (and delete) each SAM as soon as it exists,
+    # so only a few SAMs are on disk at once instead of all 34.
+    priority: 10
     log:
         f"{L}/sort_{{mode}}_{{sample}}.log",
     benchmark:

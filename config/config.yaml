@@ -11,6 +11,8 @@ genome_fasta: "data/refs/GRCh38.p13.genome.fa"
 chimp_fasta:  "data/refs/mPanTro3-v2.0.fa"
 mouse_fasta:  "data/refs/GRCm39.genome.fa"
 fastq_dir:    "/data/geuvadis/fastq"
+# Genome-only HISAT2 index (annotation-independent; shared by all runs)
+no_ref_index_dir: "data/indexes/hisat2_no_ref"
 
 # --- Tool paths (override if not on PATH) ---
 tiebrush_bin:  "tiebrush"

@@ -31,12 +31,18 @@ if [[ "$MODE" == "ref" ]]; then
     echo "[alignment] ref mode: using index ${INDEX}"
 
 elif [[ "$MODE" == "no_ref" ]]; then
-    INDEX="${ALIGN_DIR}/hisat2_index_no_ref/hg38"
+    # Genome-only index is annotation-independent: shared across runs, built once.
+    NO_REF_DIR="${NO_REF_INDEX_DIR:-data/indexes/hisat2_no_ref}"
+    INDEX="${NO_REF_DIR}/hg38"
     OUTPUT_DIR="${ALIGN_DIR}/no_ref"
-    mkdir -p "$OUTPUT_DIR" "${ALIGN_DIR}/hisat2_index_no_ref"
-    echo "[alignment] no_ref mode: building genome-only HISAT2 index..."
-    hisat2-build "$GENOME_FASTA" "$INDEX"
-    echo "[alignment] Index built at ${INDEX}"
+    mkdir -p "$OUTPUT_DIR" "$NO_REF_DIR"
+    if [[ -f "${INDEX}.1.ht2" ]]; then
+        echo "[alignment] no_ref mode: reusing genome-only HISAT2 index ${INDEX}"
+    else
+        echo "[alignment] no_ref mode: building genome-only HISAT2 index..."
+        hisat2-build "$GENOME_FASTA" "$INDEX"
+        echo "[alignment] Index built at ${INDEX}"
+    fi
 
 else
     echo "ERROR: unknown mode '${MODE}' (expected ref or no_ref)" >&2; exit 1
@@ -57,7 +63,7 @@ align_sample() {
 
 export -f align_sample
 
-echo "[alignment] Aligning ${#SAMPLES[@]} samples in parallel (jobs=${PARALLEL_JOBS})..."
+echo "[alignment] Aligning $(wc -w <<< "${SAMPLES}") samples in parallel (jobs=${PARALLEL_JOBS})..."
 # SAMPLES is a space-separated string from config; word-split intentionally here
 # shellcheck disable=SC2086
 parallel -j "${PARALLEL_JOBS}" align_sample ::: ${SAMPLES}
