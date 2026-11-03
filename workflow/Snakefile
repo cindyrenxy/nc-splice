@@ -321,6 +321,16 @@ rule sample_analysis:
         # Sequence files consumed by downstream rules
         ref_em_seqs    = f"{R}/junctions/ref/edge_matching/filtered_splice_pair_seqs.txt",
         no_ref_em_seqs = f"{R}/junctions/no_ref/edge_matching/filtered_splice_pair_seqs.txt",
+        # Every other file the script writes is declared too, so Snakemake removes
+        # all of them before a rerun and the script's cache can never serve stale data.
+        ref_def_seqs    = f"{R}/junctions/ref/default/filtered_splice_pair_seqs.txt",
+        no_ref_def_seqs = f"{R}/junctions/no_ref/default/filtered_splice_pair_seqs.txt",
+        analysis_csvs = expand(f"{R}/junctions/{{d}}/filtered_splice_pair_analysis.csv",
+                               d=["ref/default", "ref/edge_matching",
+                                  "no_ref/default", "no_ref/edge_matching"]),
+        selected_csvs = expand(f"{R}/junctions/{{d}}/filtered_splice_pair_selected.csv",
+                               d=["ref/default", "ref/edge_matching",
+                                  "no_ref/default", "no_ref/edge_matching"]),
         # Heatmaps (4 modes)
         heatmap_default         = f"{F}/filtered_sample_heatmap_default.png",
         heatmap_em              = f"{F}/filtered_sample_heatmap_em.png",

@@ -75,12 +75,29 @@ def heatmap(data, title):
     return fig
 
 
+def _cache_is_current(mode_dir):
+    """True only if every intermediate this script writes for mode_dir exists and
+    is at least as new as the junction BED it was derived from. Previously only the
+    analysis CSV was checked, so a rerun after Snakemake deleted the declared
+    filtered_splice_pair_seqs.txt skipped regenerating it (MissingOutputException)
+    and could silently reuse results from stale junctions."""
+    bed = os.path.join(mode_dir, "filtered.out.junctions.bed")
+    derived = [
+        os.path.join(mode_dir, "filtered_splice_pair_seqs.txt"),
+        os.path.join(mode_dir, "filtered_splice_pair_analysis.csv"),
+    ]
+    if not all(os.path.exists(p) for p in derived):
+        return False
+    bed_mtime = os.path.getmtime(bed) if os.path.exists(bed) else 0
+    return all(os.path.getmtime(p) >= bed_mtime for p in derived)
+
+
 def read_analysis_result(default_dir, em_dir, genome):
     """Extract and process junction sequences for one alignment-mode pair."""
     default_csv = os.path.join(default_dir, "filtered_splice_pair_analysis.csv")
     em_csv = os.path.join(em_dir, "filtered_splice_pair_analysis.csv")
 
-    if not (os.path.exists(default_csv) and os.path.exists(em_csv)):
+    if not (_cache_is_current(default_dir) and _cache_is_current(em_dir)):
         default_cov_files = [
             os.path.join(default_dir, "filtered.out.junctions.bed"),
             genome,
