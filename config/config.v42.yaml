@@ -5,6 +5,8 @@
 # --- Run identity ---
 run_name: "v42"
 annotation_gtf: "data/refs/gencode.human.v42.annotation.gtf"
+annotation_url: "https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_human/release_42/gencode.v42.annotation.gtf.gz"
+annotation_md5: "b3a1bb9b1239d8075dd2b031817a36da"
 
 # --- Samples (confirmed 17; do NOT add or remove without discussion) ---
 samples: [23, 25, 28, 30, 31, 33, 34, 35, 36, 37, 40, 42, 44, 57, 60, 66, 78]
@@ -19,6 +21,22 @@ fastq_dir:    "/data/geuvadis/fastq"
 no_ref_index_dir: "data/indexes/hisat2_no_ref"
 # BLAST databases for chimp/mouse (annotation-independent; shared by all runs)
 blast_db_dir: "data/blast_db"
+
+# --- Data preparation (download stage; see `snakemake download`) ---
+# Sample manifest: ENA accession, per-mate URL + MD5 for every sample above.
+sample_manifest: "config/samples.tsv"
+# Reference URLs + MD5 of the downloaded (.gz) file, from GENCODE MD5SUMS and
+# NCBI md5checksums.txt. Downloads are verified, then decompressed to the paths above.
+genome_url:  "https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_human/release_37/GRCh38.p13.genome.fa.gz"
+genome_md5:  "4f6d1cc1fb7741287c0946389fcbcbb6"
+mouse_url:   "https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_mouse/release_M27/GRCm39.genome.fa.gz"
+mouse_md5:   "0ad68def3b8b73ec766ce41138e3d409"
+# Chimpanzee: RefSeq GCF_028858775.2 (NHGRI_mPanTro3-v2.1_pri, 2024-01-08). The
+# historical BLAST hits (sseqid NC_072398.2) are RefSeq sequences of this assembly;
+# NCBI states the GenBank version (GCA_028858775.3) is NOT identical. The local
+# filename keeps the historical "mPanTro3-v2.0" label for continuity.
+chimp_url:   "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/028/858/775/GCF_028858775.2_NHGRI_mPanTro3-v2.1_pri/GCF_028858775.2_NHGRI_mPanTro3-v2.1_pri_genomic.fna.gz"
+chimp_md5:   "309855cb131a385205b11ffd49a1f589"
 
 # --- Tool paths (override if not on PATH) ---
 tiebrush_bin:  "tiebrush"

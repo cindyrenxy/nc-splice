@@ -51,6 +51,8 @@ NO_REF_INDEX_DIR = config.get("no_ref_index_dir", "data/indexes/hisat2_no_ref")
 # so that test runs never overwrite production databases.
 BLAST_DB_DIR = config.get("blast_db_dir", "data/blast_db")
 
+SHELL_DIR = os.path.join(BASEDIR, "shell")
+
 R = f"results/{RUN}"
 F = f"figures/{RUN}"
 L = f"logs/{RUN}"
@@ -71,6 +73,38 @@ M_SORT      = _res("mem_mb_sort", 8000)
 M_TIEBRUSH  = _res("mem_mb_tiebrush", 32000)    # not yet measured — see benchmarks
 M_PYTHON    = _res("mem_mb_python", 16000)      # SeqIO.to_dict loads the whole genome
 M_BLASTDB   = _res("mem_mb_blastdb", 8000)
+
+
+# ── Data preparation (production) ─────────────────────────────────────────────
+# Defined only when the config provides a sample manifest / reference URLs, so the
+# synthetic test config never downloads anything. Stages can be run separately:
+#   snakemake download   (network-bound; any instance)
+#   snakemake indexes    (memory-bound; high-memory instance)
+#   snakemake            (analysis)
+import csv
+
+MANIFEST = config.get("sample_manifest", "")
+if MANIFEST:
+    with open(MANIFEST) as _fh:
+        MANIFEST_ROWS = {r["sample"]: r for r in csv.DictReader(_fh, delimiter="\t")}
+    _missing = [s for s in SAMPLES if s not in MANIFEST_ROWS]
+    if _missing:
+        raise ValueError(f"samples missing from {MANIFEST}: {_missing}")
+    for _s in SAMPLES:
+        if MANIFEST_ROWS[_s]["run_accession"] != f"{PREFIX}{_s}":
+            raise ValueError(f"manifest accession mismatch for sample {_s}")
+
+# (reference key, config path key) — download only if <key>_url is configured
+REFERENCE_DOWNLOADS = [("genome", "genome_fasta"), ("annotation", "annotation_gtf"),
+                       ("chimp", "chimp_fasta"), ("mouse", "mouse_fasta")]
+
+
+def _fastq_md5_markers(wc):
+    """Alignment depends on verified FASTQs when a manifest is configured (covers
+    files downloaded by this workflow and files placed by other means, e.g. S3)."""
+    if not MANIFEST:
+        return []
+    return [f"{R}/qc/fastq_md5/{PREFIX}{wc.sample}_{m}.ok" for m in (1, 2)]
 
 
 # ── rule all (final targets) ───────────────────────────────────────────────────
@@ -97,7 +131,87 @@ rule all:
         f"{F}/mouse_eval_no_ref.png",
 
 
-localrules: all, indexes, write_bam_list
+localrules: all, indexes, download, write_bam_list
+
+
+# ── download (target only) ───────────────────────────────────────────────────
+rule download:
+    input:
+        [config[path_key] for _key, path_key in REFERENCE_DOWNLOADS],
+        expand(f"{FASTQ}/{PREFIX}{{sample}}_{{mate}}.fastq.gz", sample=SAMPLES, mate=[1, 2]),
+        expand(f"{R}/qc/fastq_md5/{PREFIX}{{sample}}_{{mate}}.ok", sample=SAMPLES, mate=[1, 2])
+            if MANIFEST else [],
+
+
+for _key, _path_key in REFERENCE_DOWNLOADS:
+    if config.get(f"{_key}_url"):
+        rule:
+            name: f"download_{_key}"
+            output:
+                config[_path_key],
+            params:
+                url  = config[f"{_key}_url"],
+                md5  = config.get(f"{_key}_md5", "-") or "-",
+                gz   = "--gunzip" if config[f"{_key}_url"].endswith(".gz") else "",
+                tool = os.path.join(SHELL_DIR, "fetch_verified.sh"),
+            log:
+                f"{L}/download_{_key}.log",
+            resources:
+                downloads = 1,
+            conda:
+                "../envs/nc-splice.yaml"
+            shell:
+                "bash {params.tool} {params.url} {params.md5} {output} {params.gz} > {log} 2>&1"
+
+
+if MANIFEST:
+    rule download_fastq:
+        """Download one FASTQ mate from ENA; MD5-verified, resumable, atomic."""
+        output:
+            f"{FASTQ}/{PREFIX}{{sample}}_{{mate}}.fastq.gz",
+        wildcard_constraints:
+            sample = r"\d+",
+            mate   = r"[12]",
+        params:
+            url  = lambda wc: MANIFEST_ROWS[wc.sample][f"fastq_{wc.mate}_url"],
+            md5  = lambda wc: MANIFEST_ROWS[wc.sample][f"fastq_{wc.mate}_md5"],
+            tool = os.path.join(SHELL_DIR, "fetch_verified.sh"),
+        log:
+            f"{L}/download_fastq_{{sample}}_{{mate}}.log",
+        benchmark:
+            f"{B}/download_fastq_{{sample}}_{{mate}}.tsv"
+        resources:
+            downloads = 1,   # cap concurrency: --resources downloads=4
+        retries: 2
+        conda:
+            "../envs/nc-splice.yaml"
+        shell:
+            "bash {params.tool} {params.url} {params.md5} {output} > {log} 2>&1"
+
+    rule verify_fastq_md5:
+        """Verify an existing FASTQ against the manifest MD5 (however it got there)."""
+        input:
+            f"{FASTQ}/{PREFIX}{{sample}}_{{mate}}.fastq.gz",
+        output:
+            f"{R}/qc/fastq_md5/{PREFIX}{{sample}}_{{mate}}.ok",
+        wildcard_constraints:
+            sample = r"\d+",
+            mate   = r"[12]",
+        params:
+            md5 = lambda wc: MANIFEST_ROWS[wc.sample][f"fastq_{wc.mate}_md5"],
+        log:
+            f"{L}/verify_fastq_{{sample}}_{{mate}}.log",
+        conda:
+            "../envs/nc-splice.yaml"
+        shell:
+            r"""
+            got=$(md5sum {input} | cut -d' ' -f1)
+            if [ "$got" != "{params.md5}" ]; then
+                echo "MD5 mismatch for {input}: expected {params.md5}, got $got" > {log}
+                exit 1
+            fi
+            echo "{params.md5}  {input}" > {output}
+            """
 
 
 # ── indexes (target only) ────────────────────────────────────────────────────
@@ -265,6 +379,7 @@ rule align:
         r1      = lambda wc: f"{FASTQ}/{PREFIX}{wc.sample}_1.fastq.gz",
         r2      = lambda wc: f"{FASTQ}/{PREFIX}{wc.sample}_2.fastq.gz",
         index   = _index_sentinel,
+        md5_ok  = _fastq_md5_markers,
     output:
         # temp(): ~15-35 GB per real sample; deleted once sorted (keep with --notemp).
         sam = temp(f"{R}/alignment/{{mode}}/{PREFIX}{{sample}}.sam"),
