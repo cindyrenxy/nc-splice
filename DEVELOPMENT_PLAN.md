@@ -681,6 +681,26 @@ All changes committed incrementally to the `dev` branch. Merge to `main` only at
 | [ ] 2.10 Dry-run and fix DAG errors | `snakemake: fix dry-run errors` | Snakemake installed on EC2 |
 | [ ] 2.11 Validate on test data with `--use-conda` | `validate: Phase 2 Snakemake test run passed` | 2.10 |
 
+### Phase 2b Tasks (Hardening, container, synthetic test) — added after second audit
+
+Bugs found in the read-only audit (see audit report, 2026-11-03). One commit per fix.
+
+| Task | Notes |
+|------|-------|
+| [ ] H.1 Fix Snakefile `configfile` path (resolved relative to CWD, not Snakefile) | was `../config/config.yaml` |
+| [ ] H.2 Fix `sample_analysis.py` cache so Snakemake reruns regenerate declared outputs | cache skipped writing `filtered_splice_pair_seqs.txt` |
+| [ ] H.3 Make GNU awk / GNU grep requirement explicit (`gawk`, env-provided `grep`) | `match(..., arr)` is gawk-only; mawk is Ubuntu default |
+| [ ] H.4 Empty-input handling in `flank_conserved_junction.py`, `plot_conservation.py`, BLAST rule | crashed with UnboundLocalError / EmptyDataError |
+| [ ] H.5 Wire `min_junction_reads` from config to `sample_analysis.py` (value stays 100) | was hard-coded; config key unused |
+| [ ] H.6 Add `threads`, `resources`, `benchmark` to Snakemake rules | none defined |
+| [ ] H.7 SAM as `temp()`; annotation-independent no-ref index shared; `indexes` target | ~600 GB SAM retained otherwise |
+| [ ] H.8 Declare all tool dependencies (`conda:` on every rule; pinned env; tool check) | tool rules had no env |
+| [ ] H.9 Minus-strand MANE coordinate ground-truth investigation (report only, no logic change) | `mane_validated_junction.py:41-46` |
+| [ ] H.10 Single Docker image (pinned env + lock files, static TieBrush build) | linux/amd64 (EC2) + linux/arm64 (Apple Silicon) |
+| [ ] H.11 Synthetic integration dataset + expected outputs + unit tests | `tests/` |
+| [ ] H.12 Sample manifest (17 ENA runs) + Snakemake download rules with MD5 / partial-file handling | `config/samples.tsv` |
+| [ ] H.13 Run all local tests and record results | |
+
 ### Phase 3 Tasks (AWS EC2 Validation)
 
 | Task | Notes |
