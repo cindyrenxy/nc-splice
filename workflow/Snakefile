@@ -33,6 +33,7 @@ FASTQ    = config["fastq_dir"]
 TIEBRUSH = config.get("tiebrush_bin", "tiebrush")
 TIECOV   = config.get("tiecov_bin", "tiecov")
 FLANK    = str(config["flank_bp"])
+MIN_JXN  = int(config["min_junction_reads"])
 EVALUE   = str(config["blast_evalue"])
 STRONG   = str(config["strong_conservation_threshold"])
 MODERATE = str(config["moderate_conservation_threshold"])
@@ -352,6 +353,7 @@ rule sample_analysis:
         no_ref_def   = f"{R}/junctions/no_ref/default",
         no_ref_em    = f"{R}/junctions/no_ref/edge_matching",
         figures      = F,
+        min_reads    = MIN_JXN,
     shell:
         """
         python3 {params.scripts}/sample_analysis.py \
@@ -361,6 +363,7 @@ rule sample_analysis:
             --no-ref-em-dir      {params.no_ref_em} \
             --genome             {input.genome} \
             --mane-analysis      {input.mane_analysis} \
+            --min-junction-reads {params.min_reads} \
             --figures            {params.figures} 2>{log}
         """
 

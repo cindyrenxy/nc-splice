@@ -23,8 +23,9 @@ plt.rc('ytick', labelsize=14)
 plt.rc('figure', titlesize=16)
 
 
-def extract_pair_seqs(files):
-    """Extract donor/acceptor dinucleotide sequences from a tiecov junction BED."""
+def extract_pair_seqs(files, min_junction_reads):
+    """Extract donor/acceptor dinucleotide sequences from a tiecov junction BED,
+    keeping junctions with read support >= min_junction_reads."""
     coords, ref, output = files
     ref_genome = SeqIO.to_dict(SeqIO.parse(ref, "fasta"))
 
@@ -35,7 +36,7 @@ def extract_pair_seqs(files):
             chrom, donor_start, acceptor_end, id_, count, strand = line.strip().split("\t")
             donor_start, acceptor_end, count = int(donor_start), int(acceptor_end), int(count)
 
-            if count >= 100:  # min_junction_reads threshold — do NOT change silently
+            if count >= min_junction_reads:  # biological threshold (config: min_junction_reads)
                 if strand == '+':
                     donor_seq = ref_genome[chrom].seq[donor_start:donor_start + 2]
                     acceptor_seq = ref_genome[chrom].seq[acceptor_end - 2:acceptor_end]
@@ -92,7 +93,7 @@ def _cache_is_current(mode_dir):
     return all(os.path.getmtime(p) >= bed_mtime for p in derived)
 
 
-def read_analysis_result(default_dir, em_dir, genome):
+def read_analysis_result(default_dir, em_dir, genome, min_junction_reads):
     """Extract and process junction sequences for one alignment-mode pair."""
     default_csv = os.path.join(default_dir, "filtered_splice_pair_analysis.csv")
     em_csv = os.path.join(em_dir, "filtered_splice_pair_analysis.csv")
@@ -108,8 +109,8 @@ def read_analysis_result(default_dir, em_dir, genome):
             genome,
             os.path.join(em_dir, "filtered_splice_pair_seqs.txt"),
         ]
-        extract_pair_seqs(default_cov_files)
-        extract_pair_seqs(em_cov_files)
+        extract_pair_seqs(default_cov_files, min_junction_reads)
+        extract_pair_seqs(em_cov_files, min_junction_reads)
 
         # BUG FIX: was incorrectly reading from em_dir for default_result
         default_result = data_processing(os.path.join(default_dir, "filtered_splice_pair_seqs.txt"))
@@ -163,18 +164,23 @@ def main():
                         help="splice_pair_analysis.csv from mane_analysis step")
     parser.add_argument("--figures", required=True,
                         help="Figures output directory")
+    parser.add_argument("--min-junction-reads", type=int, default=100,
+                        help="Minimum junction read support (biological threshold; "
+                             "config key min_junction_reads; default: 100 — do NOT "
+                             "change silently, see CLAUDE.md)")
     args = parser.parse_args()
 
     os.makedirs(args.figures, exist_ok=True)
+    log.info("min_junction_reads = %d", args.min_junction_reads)
 
     log.info("Processing ref alignment modes...")
     default_result, em_result = read_analysis_result(
-        args.ref_default_dir, args.ref_em_dir, args.genome
+        args.ref_default_dir, args.ref_em_dir, args.genome, args.min_junction_reads
     )
 
     log.info("Processing no-ref alignment modes...")
     default_no_ref_result, em_no_ref_result = read_analysis_result(
-        args.no_ref_default_dir, args.no_ref_em_dir, args.genome
+        args.no_ref_default_dir, args.no_ref_em_dir, args.genome, args.min_junction_reads
     )
 
     for result in [default_result, em_result, default_no_ref_result, em_no_ref_result]:

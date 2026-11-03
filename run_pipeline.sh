@@ -128,6 +128,7 @@ if [[ "$MODE" == "all" || "$MODE" == "analysis" ]]; then
             --no-ref-em-dir      "${JXN_DIR}/no_ref/edge_matching" \
             --genome             "$GENOME_FASTA" \
             --mane-analysis      "${MANE_DIR}/splice_pair_analysis.csv" \
+            --min-junction-reads "$MIN_JUNCTION_READS" \
             --figures            "$FIGURES_DIR"
 
     run_step "mane_non_canonical" \
