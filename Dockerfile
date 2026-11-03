@@ -53,6 +53,10 @@ RUN micromamba install -y -n base -f /tmp/env.lock \
 
 COPY --from=tiebrush-build /usr/local/bin/tiebrush /usr/local/bin/tiecov /usr/local/bin/
 
+# Channel config for conda (used by Snakemake for env hashing, and by --use-conda
+# if ever run inside the container): same channels as envs/nc-splice.yaml, strict.
+RUN printf 'channels:\n  - conda-forge\n  - bioconda\nchannel_priority: strict\n' > /opt/conda/.condarc
+
 # Headless plotting; writable caches for any --user UID (EC2 bind mounts).
 ENV MPLBACKEND=Agg \
     MPLCONFIGDIR=/tmp/matplotlib \
