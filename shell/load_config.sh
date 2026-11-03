@@ -20,5 +20,7 @@ if ! command -v python3 &>/dev/null; then
     exit 1
 fi
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-eval "$(python3 "${SCRIPT_DIR}/parse_config.py" "$CONFIG_FILE")"
+# Private name: this file is sourced, so assigning SCRIPT_DIR here would clobber
+# the caller's SCRIPT_DIR (run_pipeline.sh then looked for shell/shell/*.sh).
+_LOAD_CONFIG_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+eval "$(python3 "${_LOAD_CONFIG_DIR}/parse_config.py" "$CONFIG_FILE")"
