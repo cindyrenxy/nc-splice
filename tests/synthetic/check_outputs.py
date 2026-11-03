@@ -1,0 +1,214 @@
+"""Check synthetic-run outputs against the ground truth in expected.json.
+
+Two kinds of checks:
+  [truth]  output must equal what the design dictates (pipeline correctness)
+  [char]   characterisation of current tool/code behaviour that is scientifically
+           relevant (documented findings; a change here must be reviewed, not ignored)
+
+Usage: python tests/synthetic/check_outputs.py [--expected ...] [--results ...] [--figures ...]
+Exit status 0 only if every check passes.
+"""
+import argparse
+import csv
+import json
+import os
+import re
+import sys
+
+COMP = str.maketrans("ACGT", "TGCA")
+MODES = ["ref", "no_ref"]
+STYLES = ["default", "edge_matching"]
+FIGURES = (["GENCODE_SYNTHETIC.png"]
+           + [f"filtered_sample_heatmap_{m}.png" for m in ["default", "em", "default_no_ref", "em_no_ref"]]
+           + [f"filtered_sample_analysis_{m}.png" for m in ["default", "em", "default_no_ref", "em_no_ref"]]
+           + ["non_canonical_distribution.png", "non_canonical_distribution_no_ref.png",
+              "conserved_non_canonical_distribution.png", "conserved_non_canonical_distribution_no_ref.png",
+              "chimp_eval.png", "mouse_eval.png", "chimp_eval_no_ref.png", "mouse_eval_no_ref.png"])
+
+
+def rc(s):
+    return s.translate(COMP)[::-1]
+
+
+class Checker:
+    def __init__(self):
+        self.n_pass = 0
+        self.failures = []
+
+    def check(self, kind, name, ok, detail=""):
+        status = "PASS" if ok else "FAIL"
+        print(f"  {status}  [{kind}] {name}" + (f"  -- {detail}" if detail and not ok else ""))
+        if ok:
+            self.n_pass += 1
+        else:
+            self.failures.append(f"[{kind}] {name}: {detail}")
+
+
+def read_tsv(path):
+    with open(path) as fh:
+        return list(csv.DictReader(fh, delimiter="\t"))
+
+
+def read_junction_bed(path):
+    out = {}
+    with open(path) as fh:
+        for line in fh:
+            if line.startswith("track"):
+                continue
+            c, s, e, _id, n, strand = line.rstrip("\n").split("\t")
+            out[(c, int(s), int(e))] = (int(n), strand)
+    return out
+
+
+def model_tiecov_strand(j, mode):
+    """Observed HISAT2 2.2.1 behaviour: XS (strand) is set for canonical motifs, and
+    for annotated splice sites when the index was built with --ss; otherwise absent,
+    and TieCov writes '.'."""
+    if j["motif"] in CANONICAL or (mode == "ref" and j["annotated"]):
+        return j["strand"]
+    return "."
+
+
+def labelled_motif(j, tiecov_strand):
+    """Dinucleotides sample_analysis.py reports: any strand other than '+' is treated
+    as minus (reverse complement, donor/acceptor swapped)."""
+    if tiecov_strand != ".":
+        return j["motif"]          # strand known (equals design strand here)
+    if j["strand"] == "-":
+        return j["motif"]          # '.' handled as minus: correct by coincidence
+    d, a = j["motif"].split("-")   # '.' on a + strand junction: read as if minus
+    return f"{rc(a)}-{rc(d)}"
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--expected", default="tests/synthetic/data/expected.json")
+    ap.add_argument("--results", default="results/synthetic")
+    ap.add_argument("--figures", default="figures/synthetic")
+    ap.add_argument("--logs", default="logs/synthetic")
+    args = ap.parse_args()
+
+    exp = json.load(open(args.expected))
+    global CANONICAL
+    CANONICAL = set(exp["canonical"])
+    J = exp["junctions"]
+    R = args.results
+    ck = Checker()
+
+    print("== MANE extraction (prepare_mane, mane_analysis)")
+    gene_ids = open(os.path.join(R, "mane/mane.gene_ids.txt")).read().split()
+    ck.check("truth", "mane.gene_ids.txt == MANE genes", sorted(gene_ids) == exp["mane_genes"],
+             f"{gene_ids}")
+    bed_genes = [l.split("\t")[4].strip() for l in open(os.path.join(R, "mane/mane.genes.bed"))]
+    ck.check("truth", "mane.genes.bed excludes non-MANE gene", sorted(bed_genes) == exp["mane_genes"],
+             f"{bed_genes}")
+    n_exons = sum(1 for _ in open(os.path.join(R, "mane/mane.gtf")))
+    ck.check("truth", "mane.gtf exon count", n_exons == exp["mane_exon_count"],
+             f"{n_exons} != {exp['mane_exon_count']}")
+    sites = read_tsv(os.path.join(R, "mane/splice_sites.mane.csv"))
+    got = set()
+    for r in sites:
+        a = dict(re.findall(r'(\w+) "([^"]+)"', r["attribute"]))
+        if r["strand"] == "+":
+            s, e = int(a["donor_start"]), int(a["acceptor_end"])
+        else:
+            s, e = int(a["acceptor_start"]), int(a["donor_end"])
+        got.add((r["chrom"], r["strand"], s, e, f'{r["donor"]}-{r["acceptor"]}'))
+    want = {(m["chrom"], m["strand"], m["start0"], m["end"], m["motif"]) for m in exp["mane_introns"]}
+    ck.check("truth", "MANE introns: coordinates + strand-aware dinucleotides", got == want,
+             f"missing {want - got}, extra {got - want}")
+
+    print("== Alignment (build_index_*, align)")
+    for mode in MODES:
+        for i in range(1, len(exp["samples"]) + 1):
+            log = open(os.path.join(args.logs, f"align_{mode}_{i}.log")).read()
+            rate = float(re.search(r"([\d.]+)% overall alignment rate", log).group(1))
+            ck.check("truth", f"{mode} sample {i} overall alignment rate >= 99%", rate >= 99.0, f"{rate}%")
+
+    print("== Junction extraction (sort_bam, tiebrush, MANE region filter, tiecov)")
+    for mode in MODES:
+        for style in STYLES:
+            bed = read_junction_bed(os.path.join(R, f"junctions/{mode}/{style}/filtered.out.junctions.bed"))
+            want = {(j["chrom"], j["start0"], j["end"]): j for j in J if j["expected_in_filtered_junctions"]}
+            ck.check("truth", f"{mode}/{style}: junction set == junctions in MANE gene regions",
+                     set(bed) == set(want), f"missing {set(want) - set(bed)}, extra {set(bed) - set(want)}")
+            bad = {k: (bed[k][0], want[k]["total_support"]) for k in want if k in bed
+                   and bed[k][0] != want[k]["total_support"]}
+            ck.check("truth", f"{mode}/{style}: read counts == designed support (summed over samples)",
+                     not bad, f"{bad}")
+            bad = {want[k]["label"]: (bed[k][1], model_tiecov_strand(want[k], mode)) for k in want
+                   if k in bed and bed[k][1] != model_tiecov_strand(want[k], mode)}
+            ck.check("char", f"{mode}/{style}: strand '.' exactly for unstranded non-canonical junctions",
+                     not bad, f"{bad}")
+
+    print("== Junction classification (sample_analysis: threshold + dinucleotides)")
+    for mode in MODES:
+        for style in STYLES:
+            seqs = read_tsv(os.path.join(R, f"junctions/{mode}/{style}/filtered_splice_pair_seqs.txt"))
+            got = {}
+            for r in seqs:
+                a = dict(re.findall(r'(\w+) "([^"]+)"', r["attribute"]))
+                got[(r["chrom"], int(a["junction_start"]), int(a["junction_end"]))] = \
+                    (f'{r["donor"]}-{r["acceptor"]}', int(r["count"]))
+            want = {(j["chrom"], j["start0"], j["end"]): j for j in J if j["expected_in_seqs"]}
+            ck.check("truth", f"{mode}/{style}: only junctions with >= 100 reads kept",
+                     set(got) == set(want), f"missing {set(want) - set(got)}, extra {set(got) - set(want)}")
+            bad = {want[k]["label"]: got[k][0] for k in want if k in got
+                   and want[k]["strand"] == model_tiecov_strand(want[k], mode)
+                   and got[k][0] != want[k]["motif"]}
+            ck.check("truth", f"{mode}/{style}: dinucleotides correct where strand is known", not bad, f"{bad}")
+            bad = {want[k]["label"]: (got[k][0], labelled_motif(want[k], ".")) for k in want if k in got
+                   and model_tiecov_strand(want[k], mode) == "."
+                   and got[k][0] != labelled_motif(want[k], ".")}
+            ck.check("char", f"{mode}/{style}: '.'-strand junctions labelled as minus strand", not bad, f"{bad}")
+
+    print("== MANE validation (mane_validated_junction)")
+    for mode in MODES:
+        rows = read_tsv(os.path.join(R, f"junctions/{mode}/edge_matching/conserved_non_canonical.csv"))
+        got = {(r["chrom"], int(r["start"]), int(r["end"])) for r in rows}
+        cur = {(j["chrom"], j["start0"], j["end"]) for j in J if j["expected_conserved_current_code"]
+               and labelled_motif(j, model_tiecov_strand(j, mode)) == j["motif"]}
+        correct = {(j["chrom"], j["start0"], j["end"]) for j in J if j["expected_conserved_correct"]}
+        ck.check("char", f"{mode}/em: conserved set == current-code expectation", got == cur,
+                 f"got {got}, expected {cur}")
+        lost = sorted(j["label"] for j in J if (j["chrom"], j["start0"], j["end"]) in correct - got)
+        print(f"        note: biologically expected {len(correct)}, current code reports {len(got)}; "
+              f"not reported: {lost}")
+
+    print("== Flanking windows + BLAST (flank_junctions, build_blast_db, conservation_blast)")
+    flank = 50
+    for mode, sub in [("ref", "em"), ("no_ref", "em_no_ref")]:
+        rows = read_tsv(os.path.join(R, f"junctions/{mode}/edge_matching/conserved_non_canonical.csv"))
+        want = []
+        for i, r in enumerate(rows, 1):
+            s, e = int(r["start"]), int(r["end"])
+            want += [(r["chrom"], max(s - flank, 0), s + flank, f"junction{i}_start"),
+                     (r["chrom"], max(e - flank, 0), e + flank, f"junction{i}_end")]
+        bed = [tuple(l.rstrip("\n").split("\t")) for l in open(os.path.join(R, f"conservation/{sub}/conserved_junctions.bed"))]
+        bed = [(c, int(s), int(e), n) for c, s, e, n in bed]
+        ck.check("truth", f"{sub}: +/-{flank} bp windows around conserved junctions", bed == want, f"{bed}")
+        chimp = [l.split("\t") for l in open(os.path.join(R, f"conservation/{sub}/chimp_blast_results.tsv"))]
+        mouse = [l.split("\t") for l in open(os.path.join(R, f"conservation/{sub}/mouse_blast_results.tsv"))]
+        q = {n for *_, n in bed}
+        ck.check("truth", f"{sub}: every query hits synthetic chimp (1% divergence) with E < 1e-40",
+                 {r[0].split("::")[0] for r in chimp if float(r[10]) < 1e-40} == q, f"{chimp}")
+        ck.check("truth", f"{sub}: no synthetic mouse (25% divergence) hit stronger than chimp",
+                 all(float(m[10]) > 1e-40 for m in mouse), f"{mouse}")
+
+    print("== Figures and benchmarks")
+    for f in FIGURES:
+        p = os.path.join(args.figures, f)
+        ok = os.path.exists(p) and open(p, "rb").read(8) == b"\x89PNG\r\n\x1a\n"
+        ck.check("truth", f"figure {f} is a PNG", ok)
+    bdir = os.path.join(args.logs, "benchmarks")
+    nb = len(os.listdir(bdir)) if os.path.isdir(bdir) else 0
+    ck.check("truth", "benchmark TSVs written", nb >= 20, f"{nb}")
+
+    print(f"\n{ck.n_pass} checks passed, {len(ck.failures)} failed")
+    for f in ck.failures:
+        print("  FAILED:", f)
+    sys.exit(1 if ck.failures else 0)
+
+
+if __name__ == "__main__":
+    main()

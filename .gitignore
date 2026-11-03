@@ -28,3 +28,6 @@ tiecov
 
 # Snakemake metadata / conda envs
 .snakemake/
+
+# Synthetic test data (regenerated deterministically by tests/synthetic/make_synthetic.py)
+tests/synthetic/data/
