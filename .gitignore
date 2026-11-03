@@ -25,3 +25,6 @@ tiecov
 
 # ignore macOS system files
 .DS_Store
+
+# Snakemake metadata / conda envs
+.snakemake/

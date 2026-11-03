@@ -30,6 +30,8 @@ PREFIX   = config["sample_prefix"]
 GENOME   = config["genome_fasta"]
 GTF      = config["annotation_gtf"]
 FASTQ    = config["fastq_dir"]
+# tiebrush/tiecov are not on bioconda: provided by the Docker image (built from a
+# pinned commit). Outside Docker, put them on PATH or set these config keys.
 TIEBRUSH = config.get("tiebrush_bin", "tiebrush")
 TIECOV   = config.get("tiecov_bin", "tiecov")
 FLANK    = str(config["flank_bp"])
@@ -116,6 +118,8 @@ rule prepare_mane:
         f"{L}/prepare_mane.log",
     params:
         outdir = f"{R}/mane",
+    conda:
+        "../envs/nc-splice.yaml"
     shell:
         r"""
         mkdir -p {params.outdir}
@@ -196,6 +200,8 @@ rule build_index_ref:
     params:
         index_prefix = f"{R}/alignment/hisat2_index_ref/hg38",
         index_dir    = f"{R}/alignment/hisat2_index_ref",
+    conda:
+        "../envs/nc-splice.yaml"
     shell:
         """
         mkdir -p {params.index_dir}
@@ -225,6 +231,8 @@ rule build_index_no_ref:
     params:
         index_prefix = f"{NO_REF_INDEX_DIR}/hg38",
         index_dir    = NO_REF_INDEX_DIR,
+    conda:
+        "../envs/nc-splice.yaml"
     shell:
         """
         mkdir -p {params.index_dir}
@@ -264,6 +272,8 @@ rule align:
     params:
         index_prefix = _index_prefix,
         outdir       = f"{R}/alignment/{{mode}}",
+    conda:
+        "../envs/nc-splice.yaml"
     shell:
         """
         mkdir -p {params.outdir}
@@ -295,6 +305,8 @@ rule sort_bam:
         mem_mb = M_SORT,
     params:
         outdir = f"{R}/alignment/{{mode}}_sorted",
+    conda:
+        "../envs/nc-splice.yaml"
     shell:
         """
         mkdir -p {params.outdir}
@@ -341,6 +353,8 @@ rule extract_junctions:
         tiebrush = TIEBRUSH,
         tiecov   = TIECOV,
         outdir   = f"{R}/junctions/{{mode}}/{{style}}",
+    conda:
+        "../envs/nc-splice.yaml"
     shell:
         r"""
         mkdir -p {params.outdir}
@@ -550,6 +564,8 @@ rule build_blast_db:
     params:
         db_prefix = "data/blast_db/{species}_db/{species}_db",
         db_dir    = "data/blast_db/{species}_db",
+    conda:
+        "../envs/nc-splice.yaml"
     shell:
         """
         mkdir -p {params.db_dir}
@@ -581,6 +597,8 @@ rule conservation_blast:
         chimp_db  = "data/blast_db/chimp_db/chimp_db",
         mouse_db  = "data/blast_db/mouse_db/mouse_db",
         outdir    = f"{R}/conservation/{{suffix}}",
+    conda:
+        "../envs/nc-splice.yaml"
     shell:
         """
         mkdir -p {params.outdir}
