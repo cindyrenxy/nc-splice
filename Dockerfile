@@ -34,7 +34,9 @@ RUN git clone "${TIEBRUSH_REPO}" /src/tiebrush \
  && git checkout "${TIEBRUSH_COMMIT}" \
  && git submodule update --init --recursive \
  && cmake -DCMAKE_BUILD_TYPE=Release -DTIEBRUSH_STATIC_BUILD=1 . \
- && make -j"$(nproc)" \
+ # Serial make: parallel make breaks in the nested libBigWig ExternalProject
+ # ("write jobserver: Bad file descriptor") when cross-building under emulation.
+ && make \
  && install -m 0755 tiebrush tiecov /usr/local/bin/ \
  && /usr/local/bin/tiebrush --version
 
