@@ -41,23 +41,22 @@ def data_processing(file):
     return selected
 
 
-def plot_conservation_multi_species(cons_dir, figures, strong_threshold, moderate_threshold):
-    chimp_tsv = os.path.join(cons_dir, "chimp_blast_results.tsv")
-    mouse_tsv = os.path.join(cons_dir, "mouse_blast_results.tsv")
+# Figure subtitles; the alignment mode is a label only (it does not change the analysis).
+SUBTITLE = {"ref": "Edge-matching mode, with reference", "no_ref": "Edge-matching mode, no reference"}
 
+
+def plot_conservation_multi_species(chimp_tsv, mouse_tsv, chimp_out, mouse_out, subtitle,
+                                    strong_threshold, moderate_threshold):
     chimp_selected = data_processing(chimp_tsv)
     mouse_selected = data_processing(mouse_tsv)
     chimp_selected["junction_id"] = chimp_selected["junction_id"].astype("category")
     mouse_selected["junction_id"] = mouse_selected["junction_id"].astype("category")
 
-    suffix = "_no_ref" if "no_ref" in cons_dir else ""
-    subtitle = ("Edge-matching mode, no reference"
-                if "no_ref" in cons_dir else "Edge-matching mode, with reference")
-
-    for selected, species, fname in [
-        (chimp_selected, "Chimpanzee", f"chimp_eval{suffix}.png"),
-        (mouse_selected, "Mouse", f"mouse_eval{suffix}.png"),
+    for selected, species, out in [
+        (chimp_selected, "Chimpanzee", chimp_out),
+        (mouse_selected, "Mouse", mouse_out),
     ]:
+        os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
         fig, ax = plt.subplots(figsize=(12, 6))
         if selected.empty:
             # Placeholder so the declared output exists; non-empty plots unchanged.
@@ -67,7 +66,6 @@ def plot_conservation_multi_species(cons_dir, figures, strong_threshold, moderat
             fig.suptitle(f"BLAST e-value for splice site in {species}")
             ax.set_title(subtitle)
             fig.tight_layout()
-            out = os.path.join(figures, fname)
             fig.savefig(out, dpi=300)
             plt.close(fig)
             log.info("Saved %s (no hits)", out)
@@ -84,7 +82,6 @@ def plot_conservation_multi_species(cons_dir, figures, strong_threshold, moderat
         ax.set_title(subtitle)
         ax.legend(title="Site Type")
         fig.tight_layout()
-        out = os.path.join(figures, fname)
         fig.savefig(out, dpi=300)
         plt.close(fig)
         log.info("Saved %s", out)
@@ -92,27 +89,23 @@ def plot_conservation_multi_species(cons_dir, figures, strong_threshold, moderat
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Plot BLASTN e-values for chimp and mouse conservation."
+        description="Plot BLASTN e-values for chimp and mouse conservation (one alignment mode)."
     )
-    parser.add_argument("--em-dir", required=True,
-                        help="Conservation dir for ref/edge_matching (contains *_blast_results.tsv)")
-    parser.add_argument("--em-no-ref-dir", required=True,
-                        help="Conservation dir for no_ref/edge_matching")
-    parser.add_argument("--figures", required=True,
-                        help="Figures output directory")
+    parser.add_argument("--chimp-tsv", required=True, help="chimp_blast_results.tsv (BLASTN -outfmt 6)")
+    parser.add_argument("--mouse-tsv", required=True, help="mouse_blast_results.tsv (BLASTN -outfmt 6)")
+    parser.add_argument("--chimp-out", required=True, help="Output PNG, e.g. figures/v37/chimp_eval_no_ref.png")
+    parser.add_argument("--mouse-out", required=True, help="Output PNG, e.g. figures/v37/mouse_eval_no_ref.png")
+    parser.add_argument("--alignment-mode", required=True, choices=sorted(SUBTITLE),
+                        help="Label for the figure subtitle only")
     parser.add_argument("--strong-threshold", type=float, default=1e-40,
                         help="E-value threshold for strong conservation (default: 1e-40)")
     parser.add_argument("--moderate-threshold", type=float, default=1e-10,
                         help="E-value threshold for moderate conservation (default: 1e-10)")
     args = parser.parse_args()
 
-    os.makedirs(args.figures, exist_ok=True)
-
     plot_conservation_multi_species(
-        args.em_dir, args.figures, args.strong_threshold, args.moderate_threshold
-    )
-    plot_conservation_multi_species(
-        args.em_no_ref_dir, args.figures, args.strong_threshold, args.moderate_threshold
+        args.chimp_tsv, args.mouse_tsv, args.chimp_out, args.mouse_out,
+        SUBTITLE[args.alignment_mode], args.strong_threshold, args.moderate_threshold
     )
 
 

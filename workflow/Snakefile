@@ -53,6 +53,26 @@ BLAST_DB_DIR = config.get("blast_db_dir", "data/blast_db")
 
 SHELL_DIR = os.path.join(BASEDIR, "shell")
 
+# ── Alignment modes ─────────────────────────────────────────────────────────────
+# ref    = HISAT2 index built with the annotation (--ss/--exon), ~200 GB RAM
+# no_ref = genome-only HISAT2 index
+# Every mode is analysed independently; the mode only selects inputs and output
+# names, never the analysis.
+ALL_MODES = ["ref", "no_ref"]
+ALIGNMENT_MODES = ALL_MODES
+
+STYLES    = ["default", "edge_matching"]               # TieBrush without / with -E
+STYLE_TAG = {"default": "default", "edge_matching": "em"}
+# Existing output names: ref figures have no suffix; conservation dirs em / em_no_ref.
+MODE_SUFFIX = {"ref": "", "no_ref": "_no_ref"}
+CONS_DIR    = {"ref": "em", "no_ref": "em_no_ref"}
+CONS_MODE   = {v: k for k, v in CONS_DIR.items()}
+
+wildcard_constraints:
+    mode   = "|".join(ALIGNMENT_MODES),
+    style  = "|".join(STYLES),
+    suffix = "|".join(CONS_DIR[m] for m in ALIGNMENT_MODES),
+
 R = f"results/{RUN}"
 F = f"figures/{RUN}"
 L = f"logs/{RUN}"
@@ -108,29 +128,28 @@ def _fastq_md5_markers(wc):
 
 
 # ── rule all (final targets) ───────────────────────────────────────────────────
+def mode_targets(mode):
+    """Final outputs of one alignment mode; none of them needs another mode."""
+    sfx = MODE_SUFFIX[mode]
+    return (
+        # Per-style donor/acceptor heatmaps and MANE-selected bar charts
+        [f"{F}/filtered_sample_heatmap_{STYLE_TAG[st]}{sfx}.png" for st in STYLES]
+        + [f"{F}/filtered_sample_analysis_{STYLE_TAG[st]}{sfx}.png" for st in STYLES]
+        + [
+            f"{F}/non_canonical_distribution{sfx}.png",            # non-canonical types
+            f"{F}/conserved_non_canonical_distribution{sfx}.png",  # MANE-matched non-canonical
+            f"{F}/chimp_eval{sfx}.png",                            # BLASTN conservation
+            f"{F}/mouse_eval{sfx}.png",
+            f"{R}/junctions/{mode}/strand_audit.tsv",              # XS / MANE-match audit
+        ]
+    )
+
+
 rule all:
     input:
-        # MANE-wide splice pair figure
+        # MANE-wide splice pair figure (annotation only)
         f"{F}/GENCODE_{RUN.upper()}.png",
-        # Per-mode donor/acceptor heatmaps (4 modes)
-        expand(f"{F}/filtered_sample_heatmap_{{mode}}.png",
-               mode=["default", "em", "default_no_ref", "em_no_ref"]),
-        # Per-mode MANE-selected bar charts (4 modes)
-        expand(f"{F}/filtered_sample_analysis_{{mode}}.png",
-               mode=["default", "em", "default_no_ref", "em_no_ref"]),
-        # Non-canonical type distribution (ref and no-ref)
-        f"{F}/non_canonical_distribution.png",
-        f"{F}/non_canonical_distribution_no_ref.png",
-        # MANE-validated conserved junctions (ref and no-ref)
-        f"{F}/conserved_non_canonical_distribution.png",
-        f"{F}/conserved_non_canonical_distribution_no_ref.png",
-        # BLASTN conservation plots (4 plots: 2 species × 2 alignment modes)
-        f"{F}/chimp_eval.png",
-        f"{F}/mouse_eval.png",
-        f"{F}/chimp_eval_no_ref.png",
-        f"{F}/mouse_eval_no_ref.png",
-        # Unknown-strand / MANE-match audit (S.1/S.2), all four modes
-        f"{R}/junctions/strand_audit.tsv",
+        [t for m in ALIGNMENT_MODES for t in mode_targets(m)],
 
 
 localrules: all, indexes, download, write_bam_list
@@ -221,8 +240,8 @@ if MANIFEST:
 # instance:  snakemake indexes --cores 16 --resources mem_mb=240000
 rule indexes:
     input:
-        f"{R}/alignment/hisat2_index_ref/hg38.1.ht2",
-        f"{NO_REF_INDEX_DIR}/hg38.1.ht2",
+        [f"{R}/alignment/hisat2_index_ref/hg38.1.ht2"] if "ref" in ALIGNMENT_MODES else [],
+        [f"{NO_REF_INDEX_DIR}/hg38.1.ht2"] if "no_ref" in ALIGNMENT_MODES else [],
         f"{BLAST_DB_DIR}/chimp_db/chimp_db.njs",
         f"{BLAST_DB_DIR}/mouse_db/mouse_db.njs",
 
@@ -303,63 +322,65 @@ rule mane_analysis:
 
 
 # ── build_index_ref ────────────────────────────────────────────────────────────
-rule build_index_ref:
-    """Build annotation-aware HISAT2 index (ref-guided alignment mode)."""
-    input:
-        genome = GENOME,
-        gtf    = GTF,
-    output:
-        index = f"{R}/alignment/hisat2_index_ref/hg38.1.ht2",
-        ss    = f"{R}/alignment/hisat2_index_ref/splice_sites.txt",
-        exons = f"{R}/alignment/hisat2_index_ref/exons.txt",
-    log:
-        f"{L}/hisat2_index_ref.log",
-    benchmark:
-        f"{B}/hisat2_index_ref.tsv"
-    threads: T_INDEX
-    resources:
-        mem_mb = M_INDEX_REF,
-    params:
-        index_prefix = f"{R}/alignment/hisat2_index_ref/hg38",
-        index_dir    = f"{R}/alignment/hisat2_index_ref",
-    conda:
-        "../envs/nc-splice.yaml"
-    shell:
-        """
-        mkdir -p {params.index_dir}
-        hisat2_extract_splice_sites.py {input.gtf} > {output.ss} 2>{log}
-        hisat2_extract_exons.py        {input.gtf} > {output.exons} 2>>{log}
-        hisat2-build -p {threads} \
-            --ss   {output.ss} \
-            --exon {output.exons} \
-            {input.genome} {params.index_prefix} 2>>{log}
-        """
+if "ref" in ALIGNMENT_MODES:
+    rule build_index_ref:
+        """Build annotation-aware HISAT2 index (ref-guided alignment mode)."""
+        input:
+            genome = GENOME,
+            gtf    = GTF,
+        output:
+            index = f"{R}/alignment/hisat2_index_ref/hg38.1.ht2",
+            ss    = f"{R}/alignment/hisat2_index_ref/splice_sites.txt",
+            exons = f"{R}/alignment/hisat2_index_ref/exons.txt",
+        log:
+            f"{L}/hisat2_index_ref.log",
+        benchmark:
+            f"{B}/hisat2_index_ref.tsv"
+        threads: T_INDEX
+        resources:
+            mem_mb = M_INDEX_REF,
+        params:
+            index_prefix = f"{R}/alignment/hisat2_index_ref/hg38",
+            index_dir    = f"{R}/alignment/hisat2_index_ref",
+        conda:
+            "../envs/nc-splice.yaml"
+        shell:
+            """
+            mkdir -p {params.index_dir}
+            hisat2_extract_splice_sites.py {input.gtf} > {output.ss} 2>{log}
+            hisat2_extract_exons.py        {input.gtf} > {output.exons} 2>>{log}
+            hisat2-build -p {threads} \
+                --ss   {output.ss} \
+                --exon {output.exons} \
+                {input.genome} {params.index_prefix} 2>>{log}
+            """
 
 
 # ── build_index_no_ref ────────────────────────────────────────────────────────
-rule build_index_no_ref:
-    """Build genome-only HISAT2 index (no-reference alignment mode)."""
-    input:
-        genome = GENOME,
-    output:
-        index = f"{NO_REF_INDEX_DIR}/hg38.1.ht2",
-    log:
-        f"{L}/hisat2_index_no_ref.log",
-    benchmark:
-        f"{B}/hisat2_index_no_ref.tsv"
-    threads: T_INDEX
-    resources:
-        mem_mb = M_INDEX_NR,
-    params:
-        index_prefix = f"{NO_REF_INDEX_DIR}/hg38",
-        index_dir    = NO_REF_INDEX_DIR,
-    conda:
-        "../envs/nc-splice.yaml"
-    shell:
-        """
-        mkdir -p {params.index_dir}
-        hisat2-build -p {threads} {input.genome} {params.index_prefix} 2>{log}
-        """
+if "no_ref" in ALIGNMENT_MODES:
+    rule build_index_no_ref:
+        """Build genome-only HISAT2 index (no-reference alignment mode)."""
+        input:
+            genome = GENOME,
+        output:
+            index = f"{NO_REF_INDEX_DIR}/hg38.1.ht2",
+        log:
+            f"{L}/hisat2_index_no_ref.log",
+        benchmark:
+            f"{B}/hisat2_index_no_ref.tsv"
+        threads: T_INDEX
+        resources:
+            mem_mb = M_INDEX_NR,
+        params:
+            index_prefix = f"{NO_REF_INDEX_DIR}/hg38",
+            index_dir    = NO_REF_INDEX_DIR,
+        conda:
+            "../envs/nc-splice.yaml"
+        shell:
+            """
+            mkdir -p {params.index_dir}
+            hisat2-build -p {threads} {input.genome} {params.index_prefix} 2>{log}
+            """
 
 
 # ── align (per sample, per mode) ──────────────────────────────────────────────
@@ -519,153 +540,167 @@ rule extract_junctions:
         """
 
 
-# ── sample_analysis ────────────────────────────────────────────────────────────
-# Processes all four modes (ref×default, ref×em, no_ref×default, no_ref×em) in one
-# invocation — the script is designed this way and is not split per mode.
-rule sample_analysis:
-    """Extract junction dinucleotides, apply 100-read filter, produce heatmaps."""
-    input:
-        ref_def_jxn    = f"{R}/junctions/ref/default/filtered.out.junctions.bed",
-        ref_em_jxn     = f"{R}/junctions/ref/edge_matching/filtered.out.junctions.bed",
-        no_ref_def_jxn = f"{R}/junctions/no_ref/default/filtered.out.junctions.bed",
-        no_ref_em_jxn  = f"{R}/junctions/no_ref/edge_matching/filtered.out.junctions.bed",
-        genome         = GENOME,
-        mane_analysis  = f"{R}/mane/splice_pair_analysis.csv",
-        mane_sites     = f"{R}/mane/splice_sites.mane.csv",   # orients MANE-matched junctions
-    output:
-        # Sequence files consumed by downstream rules
-        ref_em_seqs    = f"{R}/junctions/ref/edge_matching/filtered_splice_pair_seqs.txt",
-        no_ref_em_seqs = f"{R}/junctions/no_ref/edge_matching/filtered_splice_pair_seqs.txt",
-        # Every other file the script writes is declared too, so Snakemake removes
-        # all of them before a rerun and the script's cache can never serve stale data.
-        ref_def_seqs    = f"{R}/junctions/ref/default/filtered_splice_pair_seqs.txt",
-        no_ref_def_seqs = f"{R}/junctions/no_ref/default/filtered_splice_pair_seqs.txt",
-        analysis_csvs = expand(f"{R}/junctions/{{d}}/filtered_splice_pair_analysis.csv",
-                               d=["ref/default", "ref/edge_matching",
-                                  "no_ref/default", "no_ref/edge_matching"]),
-        selected_csvs = expand(f"{R}/junctions/{{d}}/filtered_splice_pair_selected.csv",
-                               d=["ref/default", "ref/edge_matching",
-                                  "no_ref/default", "no_ref/edge_matching"]),
-        # Heatmaps (4 modes)
-        heatmap_default         = f"{F}/filtered_sample_heatmap_default.png",
-        heatmap_em              = f"{F}/filtered_sample_heatmap_em.png",
-        heatmap_default_no_ref  = f"{F}/filtered_sample_heatmap_default_no_ref.png",
-        heatmap_em_no_ref       = f"{F}/filtered_sample_heatmap_em_no_ref.png",
-        # MANE-selected bar charts (4 modes)
-        analysis_default        = f"{F}/filtered_sample_analysis_default.png",
-        analysis_em             = f"{F}/filtered_sample_analysis_em.png",
-        analysis_default_no_ref = f"{F}/filtered_sample_analysis_default_no_ref.png",
-        analysis_em_no_ref      = f"{F}/filtered_sample_analysis_em_no_ref.png",
-    log:
-        f"{L}/sample_analysis.log",
-    benchmark:
-        f"{B}/sample_analysis.tsv"
-    resources:
-        mem_mb = M_PYTHON,
-    conda:
-        "../envs/nc-splice.yaml"
-    params:
-        scripts      = SCRIPTS,
-        ref_def      = f"{R}/junctions/ref/default",
-        ref_em       = f"{R}/junctions/ref/edge_matching",
-        no_ref_def   = f"{R}/junctions/no_ref/default",
-        no_ref_em    = f"{R}/junctions/no_ref/edge_matching",
-        figures      = F,
-        min_reads    = MIN_JXN,
-    shell:
-        """
-        python3 {params.scripts}/sample_analysis.py \
-            --ref-default-dir    {params.ref_def} \
-            --ref-em-dir         {params.ref_em} \
-            --no-ref-default-dir {params.no_ref_def} \
-            --no-ref-em-dir      {params.no_ref_em} \
-            --genome             {input.genome} \
-            --mane-analysis      {input.mane_analysis} \
-            --mane-sites         {input.mane_sites} \
-            --min-junction-reads {params.min_reads} \
-            --figures            {params.figures} 2>{log}
-        """
+# ── per-mode downstream analysis ───────────────────────────────────────────────
+# Each alignment mode is analysed on its own: these rules read only that mode's
+# junction BEDs (plus the shared MANE tables, genome and BLAST databases) and never
+# needs another mode's outputs. The mode is passed to the
+# scripts as a figure label only. Rules that write figures are generated per mode
+# (and per style) because the existing figure names carry no suffix for ref.
+for _mode in ALIGNMENT_MODES:
+    _sfx = MODE_SUFFIX[_mode]
+    _J = f"{R}/junctions/{_mode}"
+
+    for _style in STYLES:
+        _tag = STYLE_TAG[_style] + _sfx
+
+        rule:
+            """Extract junction dinucleotides, apply the 100-read filter (support summed
+            over XS records), motif frequencies, heatmap and MANE-selected bar chart."""
+            name: f"sample_analysis_{_mode}_{_style}"
+            input:
+                junctions     = f"{_J}/{_style}/filtered.out.junctions.bed",
+                genome        = GENOME,
+                mane_analysis = f"{R}/mane/splice_pair_analysis.csv",
+                mane_sites    = f"{R}/mane/splice_sites.mane.csv",  # orients MANE-matched junctions
+            output:
+                # Every file the script writes is declared, so Snakemake removes all of
+                # them before a rerun and the script's cache can never serve stale data.
+                seqs     = f"{_J}/{_style}/filtered_splice_pair_seqs.txt",
+                analysis = f"{_J}/{_style}/filtered_splice_pair_analysis.csv",
+                selected = f"{_J}/{_style}/filtered_splice_pair_selected.csv",
+                heatmap  = f"{F}/filtered_sample_heatmap_{_tag}.png",
+                barplot  = f"{F}/filtered_sample_analysis_{_tag}.png",
+            log:
+                f"{L}/sample_analysis_{_mode}_{_style}.log",
+            benchmark:
+                f"{B}/sample_analysis_{_mode}_{_style}.tsv"
+            resources:
+                mem_mb = M_PYTHON,
+            conda:
+                "../envs/nc-splice.yaml"
+            params:
+                scripts   = SCRIPTS,
+                outdir    = f"{_J}/{_style}",
+                mode      = _mode,
+                style     = _style,
+                min_reads = MIN_JXN,
+            shell:
+                """
+                python3 {params.scripts}/sample_analysis.py \
+                    --junctions          {input.junctions} \
+                    --outdir             {params.outdir} \
+                    --genome             {input.genome} \
+                    --mane-analysis      {input.mane_analysis} \
+                    --mane-sites         {input.mane_sites} \
+                    --min-junction-reads {params.min_reads} \
+                    --heatmap            {output.heatmap} \
+                    --barplot            {output.barplot} \
+                    --alignment-mode     {params.mode} \
+                    --style              {params.style} 2>{log}
+                """
+
+    rule:
+        """Box plot of non-canonical splice pair read counts (edge-matching junctions)."""
+        name: f"mane_non_canonical_{_mode}"
+        input:
+            mane_analysis = f"{R}/mane/splice_pair_analysis.csv",
+            em_seqs       = f"{_J}/edge_matching/filtered_splice_pair_seqs.txt",
+        output:
+            fig = f"{F}/non_canonical_distribution{_sfx}.png",
+        log:
+            f"{L}/mane_non_canonical_{_mode}.log",
+        conda:
+            "../envs/nc-splice.yaml"
+        params:
+            scripts = SCRIPTS,
+            mode    = _mode,
+        shell:
+            """
+            python3 {params.scripts}/mane_non_canonical_type_distribution.py \
+                --mane-analysis  {input.mane_analysis} \
+                --seqs           {input.em_seqs} \
+                --alignment-mode {params.mode} \
+                --out            {output.fig} 2>{log}
+            """
+
+    rule:
+        """Match edge-matching junctions to MANE introns on coordinates; write
+        conserved_non_canonical.csv and its violin plot."""
+        name: f"mane_validated_{_mode}"
+        input:
+            em_seqs    = f"{_J}/edge_matching/filtered_splice_pair_seqs.txt",
+            mane_sites = f"{R}/mane/splice_sites.mane.csv",
+        output:
+            csv = f"{_J}/edge_matching/conserved_non_canonical.csv",
+            fig = f"{F}/conserved_non_canonical_distribution{_sfx}.png",
+        log:
+            f"{L}/mane_validated_{_mode}.log",
+        conda:
+            "../envs/nc-splice.yaml"
+        params:
+            scripts = SCRIPTS,
+            mode    = _mode,
+        shell:
+            """
+            python3 {params.scripts}/mane_validated_junction.py \
+                --seqs           {input.em_seqs} \
+                --mane-file      {input.mane_sites} \
+                --out-csv        {output.csv} \
+                --figure         {output.fig} \
+                --alignment-mode {params.mode} 2>{log}
+            """
+
+    rule:
+        """Bar plots of BLASTN e-values for chimp and mouse."""
+        name: f"plot_conservation_{_mode}"
+        input:
+            chimp_tsv = f"{R}/conservation/{CONS_DIR[_mode]}/chimp_blast_results.tsv",
+            mouse_tsv = f"{R}/conservation/{CONS_DIR[_mode]}/mouse_blast_results.tsv",
+        output:
+            chimp_eval = f"{F}/chimp_eval{_sfx}.png",
+            mouse_eval = f"{F}/mouse_eval{_sfx}.png",
+        log:
+            f"{L}/plot_conservation_{_mode}.log",
+        conda:
+            "../envs/nc-splice.yaml"
+        params:
+            scripts  = SCRIPTS,
+            mode     = _mode,
+            strong   = STRONG,
+            moderate = MODERATE,
+        shell:
+            """
+            python3 {params.scripts}/plot_conservation.py \
+                --chimp-tsv          {input.chimp_tsv} \
+                --mouse-tsv          {input.mouse_tsv} \
+                --chimp-out          {output.chimp_eval} \
+                --mouse-out          {output.mouse_eval} \
+                --alignment-mode     {params.mode} \
+                --strong-threshold   {params.strong} \
+                --moderate-threshold {params.moderate} 2>{log}
+            """
 
 
-# ── mane_non_canonical ─────────────────────────────────────────────────────────
-rule mane_non_canonical:
-    """Box plots of non-canonical splice pair read counts (ref and no-ref)."""
-    input:
-        mane_analysis   = f"{R}/mane/splice_pair_analysis.csv",
-        ref_em_seqs     = f"{R}/junctions/ref/edge_matching/filtered_splice_pair_seqs.txt",
-        no_ref_em_seqs  = f"{R}/junctions/no_ref/edge_matching/filtered_splice_pair_seqs.txt",
-    output:
-        fig_ref    = f"{F}/non_canonical_distribution.png",
-        fig_no_ref = f"{F}/non_canonical_distribution_no_ref.png",
-    log:
-        f"{L}/mane_non_canonical.log",
-    conda:
-        "../envs/nc-splice.yaml"
-    params:
-        scripts    = SCRIPTS,
-        ref_em     = f"{R}/junctions/ref/edge_matching",
-        no_ref_em  = f"{R}/junctions/no_ref/edge_matching",
-        figures    = F,
-    shell:
-        """
-        python3 {params.scripts}/mane_non_canonical_type_distribution.py \
-            --mane-analysis  {input.mane_analysis} \
-            --em-dir         {params.ref_em} \
-            --em-no-ref-dir  {params.no_ref_em} \
-            --figures        {params.figures} 2>{log}
-        """
-
-
-# ── mane_validated ─────────────────────────────────────────────────────────────
-rule mane_validated:
-    """Cross-validate Geuvadis junctions against MANE; write conserved_non_canonical.csv."""
-    input:
-        ref_em_seqs    = f"{R}/junctions/ref/edge_matching/filtered_splice_pair_seqs.txt",
-        no_ref_em_seqs = f"{R}/junctions/no_ref/edge_matching/filtered_splice_pair_seqs.txt",
-        mane_sites     = f"{R}/mane/splice_sites.mane.csv",
-    output:
-        em_csv        = f"{R}/junctions/ref/edge_matching/conserved_non_canonical.csv",
-        em_no_ref_csv = f"{R}/junctions/no_ref/edge_matching/conserved_non_canonical.csv",
-        fig_ref       = f"{F}/conserved_non_canonical_distribution.png",
-        fig_no_ref    = f"{F}/conserved_non_canonical_distribution_no_ref.png",
-    log:
-        f"{L}/mane_validated.log",
-    conda:
-        "../envs/nc-splice.yaml"
-    params:
-        scripts    = SCRIPTS,
-        ref_em     = f"{R}/junctions/ref/edge_matching",
-        no_ref_em  = f"{R}/junctions/no_ref/edge_matching",
-        figures    = F,
-    shell:
-        """
-        python3 {params.scripts}/mane_validated_junction.py \
-            --em-dir         {params.ref_em} \
-            --em-no-ref-dir  {params.no_ref_em} \
-            --mane-file      {input.mane_sites} \
-            --figures        {params.figures} 2>{log}
-        """
-
-
-# ── strand_audit ───────────────────────────────────────────────────────────────
-JXN_MODES = {"ref_default": "ref/default", "ref_em": "ref/edge_matching",
-             "no_ref_default": "no_ref/default", "no_ref_em": "no_ref/edge_matching"}
-
+# ── strand_audit (per mode) ────────────────────────────────────────────────────
 rule strand_audit:
-    """Quantify unknown-strand junctions and MANE match types per mode (TSV with explicit units/denominators)."""
+    """Quantify unknown-strand junctions and MANE match types for both TieBrush styles
+    of one mode (TSV with explicit units/denominators; rows named {mode}_default, {mode}_em)."""
     input:
-        beds = [f"{R}/junctions/{d}/filtered.out.junctions.bed" for d in JXN_MODES.values()],
-        seqs = [f"{R}/junctions/{d}/filtered_splice_pair_seqs.txt" for d in JXN_MODES.values()],
+        beds = expand(f"{R}/junctions/{{mode}}/{{style}}/filtered.out.junctions.bed",
+                      style=STYLES, allow_missing=True),
+        seqs = expand(f"{R}/junctions/{{mode}}/{{style}}/filtered_splice_pair_seqs.txt",
+                      style=STYLES, allow_missing=True),
         mane_sites = f"{R}/mane/splice_sites.mane.csv",
     output:
-        f"{R}/junctions/strand_audit.tsv",
+        f"{R}/junctions/{{mode}}/strand_audit.tsv",
     log:
-        f"{L}/strand_audit.log",
+        f"{L}/strand_audit_{{mode}}.log",
     conda:
         "../envs/nc-splice.yaml"
     params:
         scripts   = SCRIPTS,
-        modes     = " ".join(f"--mode {n}={R}/junctions/{d}" for n, d in JXN_MODES.items()),
+        modes     = lambda wc: " ".join(f"--mode {wc.mode}_{STYLE_TAG[st]}={R}/junctions/{wc.mode}/{st}"
+                                        for st in STYLES),
         min_reads = MIN_JXN,
     shell:
         """
@@ -676,17 +711,15 @@ rule strand_audit:
         """
 
 
-# ── flank_junctions ────────────────────────────────────────────────────────────
+# ── flank_junctions (per conservation dir: em | em_no_ref) ─────────────────────
 rule flank_junctions:
     """Write ±FLANK_BP BED windows around conserved donor/acceptor sites for BLASTN."""
     input:
-        em_csv        = f"{R}/junctions/ref/edge_matching/conserved_non_canonical.csv",
-        em_no_ref_csv = f"{R}/junctions/no_ref/edge_matching/conserved_non_canonical.csv",
+        csv = lambda wc: f"{R}/junctions/{CONS_MODE[wc.suffix]}/edge_matching/conserved_non_canonical.csv",
     output:
-        em_bed        = f"{R}/conservation/em/conserved_junctions.bed",
-        em_no_ref_bed = f"{R}/conservation/em_no_ref/conserved_junctions.bed",
+        bed = f"{R}/conservation/{{suffix}}/conserved_junctions.bed",
     log:
-        f"{L}/flank_junctions.log",
+        f"{L}/flank_junctions_{{suffix}}.log",
     conda:
         "../envs/nc-splice.yaml"
     params:
@@ -695,11 +728,9 @@ rule flank_junctions:
     shell:
         """
         python3 {params.scripts}/flank_conserved_junction.py \
-            --em-csv         {input.em_csv} \
-            --em-out         {output.em_bed} \
-            --em-no-ref-csv  {input.em_no_ref_csv} \
-            --em-no-ref-out  {output.em_no_ref_bed} \
-            --flank          {params.flank} 2>{log}
+            --csv   {input.csv} \
+            --out   {output.bed} \
+            --flank {params.flank} 2>{log}
         """
 
 
@@ -779,39 +810,4 @@ rule conservation_blast:
 
         blastn -query {output.fa} -db {params.mouse_db} \
             -outfmt 0 -out {output.mouse_detail} 2>>{log}
-        """
-
-
-# ── plot_conservation ─────────────────────────────────────────────────────────
-rule plot_conservation:
-    """Bar plots of BLASTN e-values for chimp and mouse (ref and no-ref modes)."""
-    input:
-        em_chimp_tsv        = f"{R}/conservation/em/chimp_blast_results.tsv",
-        em_mouse_tsv        = f"{R}/conservation/em/mouse_blast_results.tsv",
-        em_no_ref_chimp_tsv = f"{R}/conservation/em_no_ref/chimp_blast_results.tsv",
-        em_no_ref_mouse_tsv = f"{R}/conservation/em_no_ref/mouse_blast_results.tsv",
-    output:
-        chimp_eval        = f"{F}/chimp_eval.png",
-        mouse_eval        = f"{F}/mouse_eval.png",
-        chimp_eval_no_ref = f"{F}/chimp_eval_no_ref.png",
-        mouse_eval_no_ref = f"{F}/mouse_eval_no_ref.png",
-    log:
-        f"{L}/plot_conservation.log",
-    conda:
-        "../envs/nc-splice.yaml"
-    params:
-        scripts   = SCRIPTS,
-        em_dir    = f"{R}/conservation/em",
-        no_ref_em = f"{R}/conservation/em_no_ref",
-        figures   = F,
-        strong    = STRONG,
-        moderate  = MODERATE,
-    shell:
-        """
-        python3 {params.scripts}/plot_conservation.py \
-            --em-dir             {params.em_dir} \
-            --em-no-ref-dir      {params.no_ref_em} \
-            --figures            {params.figures} \
-            --strong-threshold   {params.strong} \
-            --moderate-threshold {params.moderate} 2>{log}
         """

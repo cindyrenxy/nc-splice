@@ -13,8 +13,8 @@ One Snakemake workflow (`workflow/Snakefile`) runs every stage, from public raw 
 | MANE | `prepare_mane`, `mane_analysis` | MANE Select splice pairs from the GENCODE GTF |
 | Alignment | `align` (HISAT2, ref-guided and no-ref), `sort_bam`, `write_bam_list` | SAMs are `temp()` |
 | Junctions | `extract_junctions` | TieBrush merge (default and `-E`), MANE gene filter, TieCov |
-| Analysis | `sample_analysis` (>= `min_junction_reads` = 100), `mane_non_canonical`, `mane_validated` | |
-| Conservation | `flank_junctions` (±50 bp), `conservation_blast` (BLASTN, E <= 1e-5), `plot_conservation` | chimp + mouse |
+| Analysis | `sample_analysis_{mode}_{style}` (>= `min_junction_reads` = 100), `mane_non_canonical_{mode}`, `mane_validated_{mode}`, `strand_audit` | one alignment mode per job |
+| Conservation | `flank_junctions` (±50 bp), `conservation_blast` (BLASTN, E <= 1e-5), `plot_conservation_{mode}` | chimp + mouse |
 
 Targets for running the stages separately (e.g. on different EC2 instances):
 `snakemake download`, `snakemake indexes`, `snakemake` (everything).
@@ -113,6 +113,6 @@ written to `tests/synthetic/data/expected.json` and checked by `tests/synthetic/
   `xs_strand` is the consensus of the summed records (`.` if none or `+` and `-` both),
   `xs_strands` lists the states, `xs_agrees_with_mane` compares it with the MANE strand. None of
   them filters.
-- **QC table.** `results/{run}/junctions/strand_audit.tsv` (per mode, explicit units and
+- **QC table.** `results/{run}/junctions/{mode}/strand_audit.tsv` (per mode, explicit units and
   denominators): XS-unknown fractions, junctions split across XS states, junctions passing only
   when summed, coordinate matches, `xs_agrees_with_mane`, and the pre-fix (legacy) comparison.

@@ -42,23 +42,16 @@ def main():
     parser = argparse.ArgumentParser(
         description="Generate flanking BED regions around conserved non-canonical junctions."
     )
-    parser.add_argument("--em-csv", required=True,
-                        help="conserved_non_canonical.csv for ref/edge_matching mode")
-    parser.add_argument("--em-out", required=True,
-                        help="Output BED path (e.g. results/v37/conservation/em/conserved_junctions.bed)")
-    parser.add_argument("--em-no-ref-csv", required=True,
-                        help="conserved_non_canonical.csv for no_ref/edge_matching mode")
-    parser.add_argument("--em-no-ref-out", required=True,
-                        help="Output BED path for no-ref mode")
+    parser.add_argument("--csv", required=True,
+                        help="conserved_non_canonical.csv (one alignment mode, edge-matching)")
+    parser.add_argument("--out", required=True,
+                        help="Output BED path (e.g. results/v37/conservation/em_no_ref/conserved_junctions.bed)")
     parser.add_argument("--flank", type=int, default=50,
                         help="Flanking window in bp around each splice site (default: 50)")
     args = parser.parse_args()
 
-    log.info("Flanking ref/edge_matching junctions (flank=%d bp)...", args.flank)
-    flank(args.em_csv, args.em_out, args.flank)
-
-    log.info("Flanking no_ref/edge_matching junctions (flank=%d bp)...", args.flank)
-    flank(args.em_no_ref_csv, args.em_no_ref_out, args.flank)
+    log.info("Flanking %s (flank=%d bp)...", args.csv, args.flank)
+    flank(args.csv, args.out, args.flank)
 
 
 if __name__ == "__main__":

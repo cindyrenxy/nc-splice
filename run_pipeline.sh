@@ -6,7 +6,9 @@
 # Usage:
 #   bash run_pipeline.sh [--config config/config.yaml] [--mode MODE]
 #
-# Modes (default: all):
+# Modes (pipeline stages; default: all). This runner always processes both
+# alignment modes (ref and no_ref); for one alignment mode use Snakemake with
+# --config 'alignment_modes=[no_ref]' (see README).
 #   all           — run every stage in order
 #   mane          — MANE extraction + analysis only
 #   alignment     — HISAT2 alignment + sort only
@@ -120,49 +122,57 @@ fi
 # STAGE: analysis — sample analysis + MANE validation
 ##############################################
 if [[ "$MODE" == "all" || "$MODE" == "analysis" ]]; then
-    run_step "sample_analysis" \
-        python3 "${SCRIPT_DIR}/scripts/sample_analysis.py" \
-            --ref-default-dir    "${JXN_DIR}/ref/default" \
-            --ref-em-dir         "${JXN_DIR}/ref/edge_matching" \
-            --no-ref-default-dir "${JXN_DIR}/no_ref/default" \
-            --no-ref-em-dir      "${JXN_DIR}/no_ref/edge_matching" \
-            --genome             "$GENOME_FASTA" \
-            --mane-analysis      "${MANE_DIR}/splice_pair_analysis.csv" \
-            --mane-sites         "${MANE_DIR}/splice_sites.mane.csv" \
-            --min-junction-reads "$MIN_JUNCTION_READS" \
-            --figures            "$FIGURES_DIR"
+    # Every alignment mode and TieBrush style is analysed on its own (same CLIs as
+    # the Snakemake rules). This runner always processes both modes; to run one
+    # mode only use Snakemake: --config 'alignment_modes=[no_ref]'.
+    for AM in ref no_ref; do
+        SFX=""; [[ "$AM" == "no_ref" ]] && SFX="_no_ref"
+        for STYLE in default edge_matching; do
+            TAG="default"; [[ "$STYLE" == "edge_matching" ]] && TAG="em"
+            run_step "sample_analysis_${AM}_${STYLE}" \
+                python3 "${SCRIPT_DIR}/scripts/sample_analysis.py" \
+                    --junctions          "${JXN_DIR}/${AM}/${STYLE}/filtered.out.junctions.bed" \
+                    --outdir             "${JXN_DIR}/${AM}/${STYLE}" \
+                    --genome             "$GENOME_FASTA" \
+                    --mane-analysis      "${MANE_DIR}/splice_pair_analysis.csv" \
+                    --mane-sites         "${MANE_DIR}/splice_sites.mane.csv" \
+                    --min-junction-reads "$MIN_JUNCTION_READS" \
+                    --heatmap            "${FIGURES_DIR}/filtered_sample_heatmap_${TAG}${SFX}.png" \
+                    --barplot            "${FIGURES_DIR}/filtered_sample_analysis_${TAG}${SFX}.png" \
+                    --alignment-mode     "$AM" \
+                    --style              "$STYLE"
+        done
 
-    run_step "mane_non_canonical" \
-        python3 "${SCRIPT_DIR}/scripts/mane_non_canonical_type_distribution.py" \
-            --mane-analysis  "${MANE_DIR}/splice_pair_analysis.csv" \
-            --em-dir         "${JXN_DIR}/ref/edge_matching" \
-            --em-no-ref-dir  "${JXN_DIR}/no_ref/edge_matching" \
-            --figures        "$FIGURES_DIR"
+        EM_DIR="${JXN_DIR}/${AM}/edge_matching"
+        run_step "mane_non_canonical_${AM}" \
+            python3 "${SCRIPT_DIR}/scripts/mane_non_canonical_type_distribution.py" \
+                --mane-analysis  "${MANE_DIR}/splice_pair_analysis.csv" \
+                --seqs           "${EM_DIR}/filtered_splice_pair_seqs.txt" \
+                --alignment-mode "$AM" \
+                --out            "${FIGURES_DIR}/non_canonical_distribution${SFX}.png"
 
-    run_step "mane_validated" \
-        python3 "${SCRIPT_DIR}/scripts/mane_validated_junction.py" \
-            --em-dir         "${JXN_DIR}/ref/edge_matching" \
-            --em-no-ref-dir  "${JXN_DIR}/no_ref/edge_matching" \
-            --mane-file      "${MANE_DIR}/splice_sites.mane.csv" \
-            --figures        "$FIGURES_DIR"
+        run_step "mane_validated_${AM}" \
+            python3 "${SCRIPT_DIR}/scripts/mane_validated_junction.py" \
+                --seqs           "${EM_DIR}/filtered_splice_pair_seqs.txt" \
+                --mane-file      "${MANE_DIR}/splice_sites.mane.csv" \
+                --out-csv        "${EM_DIR}/conserved_non_canonical.csv" \
+                --figure         "${FIGURES_DIR}/conserved_non_canonical_distribution${SFX}.png" \
+                --alignment-mode "$AM"
 
-    run_step "strand_audit" \
-        python3 "${SCRIPT_DIR}/scripts/strand_audit.py" \
-            --mode ref_default="${JXN_DIR}/ref/default" \
-            --mode ref_em="${JXN_DIR}/ref/edge_matching" \
-            --mode no_ref_default="${JXN_DIR}/no_ref/default" \
-            --mode no_ref_em="${JXN_DIR}/no_ref/edge_matching" \
-            --mane-file      "${MANE_DIR}/splice_sites.mane.csv" \
-            --min-junction-reads "$MIN_JUNCTION_READS" \
-            --out            "${JXN_DIR}/strand_audit.tsv"
+        run_step "strand_audit_${AM}" \
+            python3 "${SCRIPT_DIR}/scripts/strand_audit.py" \
+                --mode "${AM}_default=${JXN_DIR}/${AM}/default" \
+                --mode "${AM}_em=${JXN_DIR}/${AM}/edge_matching" \
+                --mane-file          "${MANE_DIR}/splice_sites.mane.csv" \
+                --min-junction-reads "$MIN_JUNCTION_READS" \
+                --out                "${JXN_DIR}/${AM}/strand_audit.tsv"
 
-    run_step "flank_junctions" \
-        python3 "${SCRIPT_DIR}/scripts/flank_conserved_junction.py" \
-            --em-csv         "${JXN_DIR}/ref/edge_matching/conserved_non_canonical.csv" \
-            --em-out         "${CONS_DIR}/em/conserved_junctions.bed" \
-            --em-no-ref-csv  "${JXN_DIR}/no_ref/edge_matching/conserved_non_canonical.csv" \
-            --em-no-ref-out  "${CONS_DIR}/em_no_ref/conserved_junctions.bed" \
-            --flank          "$FLANK_BP"
+        run_step "flank_junctions_${AM}" \
+            python3 "${SCRIPT_DIR}/scripts/flank_conserved_junction.py" \
+                --csv   "${EM_DIR}/conserved_non_canonical.csv" \
+                --out   "${CONS_DIR}/em${SFX}/conserved_junctions.bed" \
+                --flank "$FLANK_BP"
+    done
 fi
 
 ##############################################
@@ -172,13 +182,18 @@ if [[ "$MODE" == "all" || "$MODE" == "conservation" ]]; then
     run_step "conservation_blast" \
         bash "${SCRIPT_DIR}/shell/conservation.sh" --config "$CONFIG"
 
-    run_step "plot_conservation" \
-        python3 "${SCRIPT_DIR}/scripts/plot_conservation.py" \
-            --em-dir            "${CONS_DIR}/em" \
-            --em-no-ref-dir     "${CONS_DIR}/em_no_ref" \
-            --figures           "$FIGURES_DIR" \
-            --strong-threshold  "$STRONG_CONSERVATION_THRESHOLD" \
-            --moderate-threshold "$MODERATE_CONSERVATION_THRESHOLD"
+    for AM in ref no_ref; do
+        SFX=""; [[ "$AM" == "no_ref" ]] && SFX="_no_ref"
+        run_step "plot_conservation_${AM}" \
+            python3 "${SCRIPT_DIR}/scripts/plot_conservation.py" \
+                --chimp-tsv          "${CONS_DIR}/em${SFX}/chimp_blast_results.tsv" \
+                --mouse-tsv          "${CONS_DIR}/em${SFX}/mouse_blast_results.tsv" \
+                --chimp-out          "${FIGURES_DIR}/chimp_eval${SFX}.png" \
+                --mouse-out          "${FIGURES_DIR}/mouse_eval${SFX}.png" \
+                --alignment-mode     "$AM" \
+                --strong-threshold   "$STRONG_CONSERVATION_THRESHOLD" \
+                --moderate-threshold "$MODERATE_CONSERVATION_THRESHOLD"
+    done
 fi
 
 log "Pipeline complete for run_name=${RUN_NAME}."

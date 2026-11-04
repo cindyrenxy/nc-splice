@@ -23,6 +23,8 @@ JUNCTION_KEY = ["chrom", "start", "end"]   # structural key: (chrom, intron_left
 AMBIGUOUS = "ambiguous"   # donor-acceptor of coordinates annotated on both strands
 OUT_COLUMNS = ["chrom", "start", "end", "donor-acceptor", "strand", "transcript_id",
                "count", "xs_strand", "xs_strands", "xs_agrees_with_mane"]
+# Figure titles; the alignment mode is a label only (it does not change the analysis).
+TITLE = {"ref": "Edge-matching, with reference", "no_ref": "Edge-matching, no reference"}
 
 
 def mane_intron_table(mane_file):
@@ -90,11 +92,11 @@ def match_mane(mane_junctions, obs):
     return m[OUT_COLUMNS]
 
 
-def process_splice_junction_data(em_dir, mane_file, figures):
-    em_file = os.path.join(em_dir, "filtered_splice_pair_seqs.txt")
-
+def process_splice_junction_data(seqs_file, mane_file, out_csv, fig_path, title):
+    """Match the junctions of one filtered_splice_pair_seqs.txt to MANE introns;
+    write the MANE-matched non-canonical set to out_csv and its violin plot to fig_path."""
     mane_junctions = mane_junction_table(mane_intron_table(mane_file))
-    obs = observed_junction_table(em_file)
+    obs = observed_junction_table(seqs_file)
     mane_validated = match_mane(mane_junctions, obs)
 
     ambiguous = mane_validated["donor-acceptor"] == AMBIGUOUS
@@ -105,7 +107,7 @@ def process_splice_junction_data(em_dir, mane_file, figures):
     conserved_non_canonical = mane_validated[
         ~ambiguous & ~mane_validated["donor-acceptor"].isin(CANONICAL_PAIRS)
     ]
-    out_csv = os.path.join(em_dir, "conserved_non_canonical.csv")
+    os.makedirs(os.path.dirname(out_csv) or ".", exist_ok=True)
     conserved_non_canonical.to_csv(out_csv, sep='\t', index=False)
     log.info("Wrote %s", out_csv)
     for name, df in [("all MANE", mane_validated), ("non-canonical MANE", conserved_non_canonical)]:
@@ -118,17 +120,14 @@ def process_splice_junction_data(em_dir, mane_file, figures):
                    inner="point", palette="muted")
     ax.set_xlabel("Donor-acceptor dinucleotides")
     ax.set_ylabel("Read count")
-    ax.set_title(
-        "Edge-matching, no reference" if "no_ref" in em_dir else "Edge-matching, with reference"
-    )
+    ax.set_title(title)
     ax.set_xticks(range(len(conserved_selected["donor-acceptor"].unique())))
     ax.set_xticklabels(
         conserved_selected["donor-acceptor"].unique(), rotation=45, ha='right'
     )
     fig.tight_layout()
 
-    suffix = "_no_ref" if "no_ref" in em_dir else ""
-    fig_path = os.path.join(figures, f"conserved_non_canonical_distribution{suffix}.png")
+    os.makedirs(os.path.dirname(fig_path) or ".", exist_ok=True)
     fig.savefig(fig_path, dpi=300)
     plt.close(fig)
     log.info("Saved %s", fig_path)
@@ -136,22 +135,22 @@ def process_splice_junction_data(em_dir, mane_file, figures):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Identify junctions present in both MANE and Geuvadis data."
+        description="Identify junctions present in both MANE and Geuvadis data (one alignment mode)."
     )
-    parser.add_argument("--em-dir", required=True,
-                        help="Edge-matching junction dir (ref-guided)")
-    parser.add_argument("--em-no-ref-dir", required=True,
-                        help="Edge-matching junction dir (no-ref)")
+    parser.add_argument("--seqs", required=True,
+                        help="filtered_splice_pair_seqs.txt of the edge-matching junctions")
     parser.add_argument("--mane-file", required=True,
                         help="splice_sites.mane.csv from mane_analysis step")
-    parser.add_argument("--figures", required=True,
-                        help="Figures output directory")
+    parser.add_argument("--out-csv", required=True,
+                        help="Output conserved_non_canonical.csv")
+    parser.add_argument("--figure", required=True,
+                        help="Output PNG (e.g. figures/v37/conserved_non_canonical_distribution_no_ref.png)")
+    parser.add_argument("--alignment-mode", required=True, choices=sorted(TITLE),
+                        help="Label for the figure title only")
     args = parser.parse_args()
 
-    os.makedirs(args.figures, exist_ok=True)
-
-    process_splice_junction_data(args.em_dir, args.mane_file, args.figures)
-    process_splice_junction_data(args.em_no_ref_dir, args.mane_file, args.figures)
+    process_splice_junction_data(args.seqs, args.mane_file, args.out_csv, args.figure,
+                                 TITLE[args.alignment_mode])
 
 
 if __name__ == "__main__":

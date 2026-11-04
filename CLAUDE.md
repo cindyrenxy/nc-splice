@@ -203,7 +203,8 @@ results/v37/
 │   ├── ref/edge_matching/
 │   ├── no_ref/default/
 │   ├── no_ref/edge_matching/     # merged.bam, filtered_merged.bam, junction BED, seqs CSVs
-│   └── strand_audit.tsv          # unknown-strand / MANE match-type audit (all four modes)
+│   ├── ref/strand_audit.tsv      # unknown-strand / MANE match-type audit (ref_default, ref_em)
+│   └── no_ref/strand_audit.tsv   # same for no_ref_default, no_ref_em
 └── conservation/
     ├── em/                       # ref edge-matching conservation
     └── em_no_ref/                # no-ref edge-matching conservation

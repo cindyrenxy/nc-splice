@@ -14,6 +14,8 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WORK="${1:-/tmp/ncsplice_synthetic}"
 CFG="config/config.synthetic.yaml"
 SMK=(snakemake --configfile "$CFG" --cores 4)
+# Downstream analysis rules are generated per alignment mode x TieBrush style.
+SA_RULES="sample_analysis_ref_default sample_analysis_ref_edge_matching sample_analysis_no_ref_default sample_analysis_no_ref_edge_matching"
 
 pass=0; fail=0
 ok()   { echo "  PASS  $*"; pass=$((pass + 1)); }
@@ -40,8 +42,8 @@ python tests/synthetic/make_synthetic.py --outdir tests/synthetic/data >/dev/nul
 if diff -r /tmp/ncsplice_gen_a tests/synthetic/data >/dev/null; then ok "two generations byte-identical"; else bad "generator not deterministic"; fi
 
 step "2. Snakemake dry-run"
-if "${SMK[@]}" -n > /tmp/ncs_dry.log 2>&1 && grep -qE "^total +29$" /tmp/ncs_dry.log; then
-    ok "dry-run DAG: 29 jobs"; else bad "dry-run"; tail -20 /tmp/ncs_dry.log; fi
+if "${SMK[@]}" -n > /tmp/ncs_dry.log 2>&1 && grep -qE "^total +37$" /tmp/ncs_dry.log; then
+    ok "dry-run DAG: 37 jobs (both alignment modes)"; else bad "dry-run"; tail -20 /tmp/ncs_dry.log; fi
 
 step "3. Full run + ground-truth checks"
 if "${SMK[@]}" > /tmp/ncs_run1.log 2>&1; then ok "snakemake full run"; else bad "snakemake full run"; tail -30 /tmp/ncs_run1.log; fi
@@ -55,7 +57,8 @@ step "4. Idempotency: second invocation does nothing"
 if "${SMK[@]}" -n 2>&1 | grep -q "Nothing to be done"; then ok "nothing to be done"; else bad "rerun would execute jobs"; fi
 
 step "5. Forced rerun of sample_analysis (cache regression)"
-if "${SMK[@]}" --forcerun sample_analysis > /tmp/ncs_force.log 2>&1; then ok "forcerun sample_analysis succeeded"; else bad "forcerun sample_analysis"; tail -20 /tmp/ncs_force.log; fi
+# shellcheck disable=SC2086
+if "${SMK[@]}" --forcerun $SA_RULES > /tmp/ncs_force.log 2>&1; then ok "forcerun sample_analysis succeeded"; else bad "forcerun sample_analysis"; tail -20 /tmp/ncs_force.log; fi
 fingerprint > /tmp/ncs_fp2.txt
 diff -q /tmp/ncs_fp1.txt /tmp/ncs_fp2.txt >/dev/null && ok "outputs identical after forced rerun" || { bad "outputs changed"; diff /tmp/ncs_fp1.txt /tmp/ncs_fp2.txt || true; }
 
@@ -75,11 +78,14 @@ if "${SMK[@]}" --forcerun extract_junctions > /tmp/ncs_del.log 2>&1; then ok "re
 fingerprint > /tmp/ncs_fp3.txt
 diff -q /tmp/ncs_fp1.txt /tmp/ncs_fp3.txt >/dev/null && ok "outputs identical after recovery" || { bad "outputs changed"; diff /tmp/ncs_fp1.txt /tmp/ncs_fp3.txt || true; }
 
-interrupt_test() {  # interrupt_test <rule> <log file that appears when rule starts>
-    local rule="$1" marker="$2"
-    "${SMK[@]}" --forcerun "$rule" -n >/dev/null 2>&1
+interrupt_test() {  # interrupt_test "<rule ...>" <file the first rule writes while still running>
+    local rules="$1" marker="$2"
+    local rule="${rules%% *}"
+    # shellcheck disable=SC2086
+    "${SMK[@]}" --forcerun $rules -n >/dev/null 2>&1
     rm -f "$marker"
-    setsid "${SMK[@]}" --forcerun "$rule" > "/tmp/ncs_kill_${rule}.log" 2>&1 &
+    # shellcheck disable=SC2086
+    setsid "${SMK[@]}" --forcerun $rules > "/tmp/ncs_kill_${rule}.log" 2>&1 &
     local pid=$! waited=0
     while [[ ! -e "$marker" ]] && kill -0 "$pid" 2>/dev/null && (( waited < 600 )); do
         sleep 0.05; waited=$((waited + 1))
@@ -112,7 +118,7 @@ interrupt_test() {  # interrupt_test <rule> <log file that appears when rule sta
 step "7a. SIGKILL mid-mane_analysis (after first output), then --rerun-incomplete"
 interrupt_test mane_analysis results/synthetic/mane/splice_coords.mane.bed
 step "7b. SIGKILL mid-sample_analysis (after first figure), then --rerun-incomplete"
-interrupt_test sample_analysis figures/synthetic/filtered_sample_heatmap_default.png
+interrupt_test "$SA_RULES" figures/synthetic/filtered_sample_heatmap_default.png
 
 step "8. Final ground-truth check after all reruns"
 if python tests/synthetic/check_outputs.py > /tmp/ncs_check2.log 2>&1; then

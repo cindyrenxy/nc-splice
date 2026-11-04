@@ -65,9 +65,8 @@ def main():
                                                    int(r.attribute.split('junction_end "')[1].split('"')[0]))]["motif"]
                   for r in mane_rows.itertuples()), f"{mane_rows}")
 
-    os.makedirs(os.path.join(sys.argv[1], "fig"), exist_ok=True)
-    mv.process_splice_junction_data(d, mane_sites,
-                                    os.path.join(sys.argv[1], "fig"))
+    mv.process_splice_junction_data(seqs, mane_sites, os.path.join(d, "conserved_non_canonical.csv"),
+                                    os.path.join(sys.argv[1], "fig", "conserved.png"), mv.TITLE["ref"])
     rows = pd.read_csv(os.path.join(d, "conserved_non_canonical.csv"), sep="\t")
     cons = {(r.chrom, r.start, r.end) for r in rows.itertuples()}
     want_c = {(j["chrom"], j["start0"], j["end"]) for j in exp["junctions"] if j["expected_conserved_correct"]}

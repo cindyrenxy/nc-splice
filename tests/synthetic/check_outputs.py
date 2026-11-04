@@ -5,7 +5,8 @@ Two kinds of checks:
   [char]   characterisation of current tool/code behaviour that is scientifically
            relevant (documented findings; a change here must be reviewed, not ignored)
 
-Usage: python tests/synthetic/check_outputs.py [--expected ...] [--results ...] [--figures ...]
+Usage: python tests/synthetic/check_outputs.py [--modes ref,no_ref] [--expected ...] [--results ...] [--figures ...]
+  --modes: the alignment_modes of the run; outputs of other modes must not exist.
 Exit status 0 only if every check passes.
 """
 import argparse
@@ -16,14 +17,27 @@ import re
 import sys
 
 COMP = str.maketrans("ACGT", "TGCA")
-MODES = ["ref", "no_ref"]
+ALL_MODES = ["ref", "no_ref"]
+MODES = ALL_MODES   # set from --modes
 STYLES = ["default", "edge_matching"]
-FIGURES = (["GENCODE_SYNTHETIC.png"]
-           + [f"filtered_sample_heatmap_{m}.png" for m in ["default", "em", "default_no_ref", "em_no_ref"]]
-           + [f"filtered_sample_analysis_{m}.png" for m in ["default", "em", "default_no_ref", "em_no_ref"]]
-           + ["non_canonical_distribution.png", "non_canonical_distribution_no_ref.png",
-              "conserved_non_canonical_distribution.png", "conserved_non_canonical_distribution_no_ref.png",
-              "chimp_eval.png", "mouse_eval.png", "chimp_eval_no_ref.png", "mouse_eval_no_ref.png"])
+SUFFIX = {"ref": "", "no_ref": "_no_ref"}
+CONS_DIR = {"ref": "em", "no_ref": "em_no_ref"}
+
+
+def mode_figures(mode):
+    s = SUFFIX[mode]
+    return ([f"filtered_sample_heatmap_{t}{s}.png" for t in ("default", "em")]
+            + [f"filtered_sample_analysis_{t}{s}.png" for t in ("default", "em")]
+            + [f"non_canonical_distribution{s}.png", f"conserved_non_canonical_distribution{s}.png",
+               f"chimp_eval{s}.png", f"mouse_eval{s}.png"])
+
+
+def mode_paths(mode, R, figures):
+    """Every path owned by one alignment mode (used to check deselected modes wrote nothing)."""
+    return ([os.path.join(R, "alignment", d) for d in (mode, f"{mode}_sorted")]
+            + [os.path.join(R, "junctions", mode), os.path.join(R, "conservation", CONS_DIR[mode])]
+            + ([os.path.join(R, "alignment", "hisat2_index_ref")] if mode == "ref" else [])
+            + [os.path.join(figures, f) for f in mode_figures(mode)])
 
 
 def rc(s):
@@ -92,7 +106,12 @@ def main():
     ap.add_argument("--results", default="results/synthetic")
     ap.add_argument("--figures", default="figures/synthetic")
     ap.add_argument("--logs", default="logs/synthetic")
+    ap.add_argument("--modes", default=",".join(ALL_MODES),
+                    help="comma-separated alignment_modes of the run (default: ref,no_ref)")
     args = ap.parse_args()
+    global MODES
+    MODES = args.modes.split(",")
+    assert MODES and set(MODES) <= set(ALL_MODES), MODES
 
     exp = json.load(open(args.expected))
     global CANONICAL
@@ -208,9 +227,11 @@ def main():
               f"{sorted((want[k]['label'], got[k]['xs_strand'], got[k]['xs_agrees_with_mane']) for k in want if k in got)}")
 
     print("== Strand audit (strand_audit: unknown strand, match types, before/after)")
-    audit = {(r["mode"], r["level"], r["subset"], r["metric"]): r
-             for r in read_tsv(os.path.join(R, "junctions/strand_audit.tsv"))}
     for mode in MODES:
+        rows = read_tsv(os.path.join(R, f"junctions/{mode}/strand_audit.tsv"))
+        audit = {(r["mode"], r["level"], r["subset"], r["metric"]): r for r in rows}
+        ck.check("truth", f"{mode}: strand audit has only this mode's rows",
+                 {r["mode"] for r in rows} == {f"{mode}_default", f"{mode}_em"}, f"{ {r['mode'] for r in rows} }")
         for style, tag in [("default", "default"), ("edge_matching", "em")]:
             name = f"{mode}_{tag}"
             seqs = [j for j in J if j["expected_in_seqs"]]
@@ -244,7 +265,8 @@ def main():
 
     print("== Flanking windows + BLAST (flank_junctions, build_blast_db, conservation_blast)")
     flank = 50
-    for mode, sub in [("ref", "em"), ("no_ref", "em_no_ref")]:
+    for mode in MODES:
+        sub = CONS_DIR[mode]
         rows = read_tsv(os.path.join(R, f"junctions/{mode}/edge_matching/conserved_non_canonical.csv"))
         want = []
         for i, r in enumerate(rows, 1):
@@ -263,13 +285,22 @@ def main():
                  all(float(m[10]) > 1e-40 for m in mouse), f"{mouse}")
 
     print("== Figures and benchmarks")
-    for f in FIGURES:
+    run_name = os.path.basename(os.path.normpath(R))   # figure name: GENCODE_{run_name upper}
+    for f in [f"GENCODE_{run_name.upper()}.png"] + [f for m in MODES for f in mode_figures(m)]:
         p = os.path.join(args.figures, f)
         ok = os.path.exists(p) and open(p, "rb").read(8) == b"\x89PNG\r\n\x1a\n"
         ck.check("truth", f"figure {f} is a PNG", ok)
     bdir = os.path.join(args.logs, "benchmarks")
     nb = len(os.listdir(bdir)) if os.path.isdir(bdir) else 0
-    ck.check("truth", "benchmark TSVs written", nb >= 20, f"{nb}")
+    ck.check("truth", "benchmark TSVs written", nb >= 10 * len(MODES), f"{nb}")
+
+    for mode in sorted(set(ALL_MODES) - set(MODES)):
+        print(f"== Deselected alignment mode: {mode}")
+        present = [p for p in mode_paths(mode, R, args.figures) if os.path.exists(p)]
+        ck.check("truth", f"no {mode} index, alignment, junction, conservation or figure output",
+                 not present, f"{present}")
+        logs = [f for f in os.listdir(args.logs) if f.startswith((f"align_{mode}_", f"hisat2_index_{mode}"))]
+        ck.check("truth", f"no {mode} index/alignment job ran (logs)", not logs, f"{logs}")
 
     print(f"\n{ck.n_pass} checks passed, {len(ck.failures)} failed")
     for f in ck.failures:

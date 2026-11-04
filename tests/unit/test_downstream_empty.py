@@ -30,23 +30,30 @@ class TestFlank(unittest.TestCase):
             "chr2\t0\t80\tjunction2_start", "chr2\t40\t140\tjunction2_end"])
 
 
+def conservation_plot(d):
+    """plot_conservation for one mode: explicit BLAST tables in, figure paths out."""
+    pc.plot_conservation_multi_species(
+        os.path.join(d, "chimp_blast_results.tsv"), os.path.join(d, "mouse_blast_results.tsv"),
+        os.path.join(d, "fig", "chimp_eval.png"), os.path.join(d, "fig", "mouse_eval.png"),
+        pc.SUBTITLE["ref"], 1e-40, 1e-10)
+
+
 class TestPlots(unittest.TestCase):
     def test_conservation_plot_with_empty_blast_output(self):
         d = tmpdir()
         for sp in ("chimp", "mouse"):
             open(os.path.join(d, f"{sp}_blast_results.tsv"), "w").close()
-        os.makedirs(os.path.join(d, "fig"))
-        pc.plot_conservation_multi_species(d, os.path.join(d, "fig"), 1e-40, 1e-10)
+        conservation_plot(d)
         self.assertEqual(sorted(os.listdir(os.path.join(d, "fig"))), ["chimp_eval.png", "mouse_eval.png"])
 
     def test_conservation_plot_with_hits(self):
-        d = tmpdir(); os.makedirs(os.path.join(d, "fig"))
+        d = tmpdir()
         hit = "junction1_start::chr1:950-1050\tpt_chr1\t99.0\t100\t1\t0\t1\t100\t951\t1050\t1e-48\t180\n"
         open(os.path.join(d, "chimp_blast_results.tsv"), "w").write(hit)
         open(os.path.join(d, "mouse_blast_results.tsv"), "w").close()
         sel = pc.data_processing(os.path.join(d, "chimp_blast_results.tsv"))
         self.assertEqual(list(sel["type"]), ["donor"])
-        pc.plot_conservation_multi_species(d, os.path.join(d, "fig"), 1e-40, 1e-10)
+        conservation_plot(d)
         self.assertEqual(len(os.listdir(os.path.join(d, "fig"))), 2)
 
     def test_non_canonical_distribution_empty(self):
@@ -54,7 +61,9 @@ class TestPlots(unittest.TestCase):
         d = tmpdir()
         open(os.path.join(d, "filtered_splice_pair_seqs.txt"), "w").write(
             "chrom\tstrand\tdonor\tacceptor\tcount\tattribute\n")
-        fig = mnc.extract_validated_junctions(pd.Series(["GA-AG"]), d)
+        fig = mnc.extract_validated_junctions(pd.Series(["GA-AG"]),
+                                              os.path.join(d, "filtered_splice_pair_seqs.txt"),
+                                              mnc.TITLE["no_ref"])
         fig.savefig(os.path.join(d, "x.png"))
         self.assertTrue(os.path.getsize(os.path.join(d, "x.png")) > 0)
 

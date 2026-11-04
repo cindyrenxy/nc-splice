@@ -31,8 +31,10 @@ def run_validation(d, junction_rows):
     sa.extract_pair_seqs([os.path.join(em, "filtered.out.junctions.bed"),
                           os.path.join(d, "genome.fa"),
                           os.path.join(em, "filtered_splice_pair_seqs.txt")], 100)
-    os.makedirs(os.path.join(d, "fig"), exist_ok=True)
-    mv.process_splice_junction_data(em, os.path.join(d, "sites.csv"), os.path.join(d, "fig"))
+    mv.process_splice_junction_data(os.path.join(em, "filtered_splice_pair_seqs.txt"),
+                                    os.path.join(d, "sites.csv"),
+                                    os.path.join(em, "conserved_non_canonical.csv"),
+                                    os.path.join(d, "fig", "conserved.png"), mv.TITLE["ref"])
     import pandas as pd
     out = pd.read_csv(os.path.join(em, "conserved_non_canonical.csv"), sep="\t")
     return {(r.chrom, int(r.start), int(r.end)): r for r in out.itertuples()}
