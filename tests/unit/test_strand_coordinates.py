@@ -60,24 +60,47 @@ class TestJunctionClassification(unittest.TestCase):
         rows = [l.split("\t")[1:4] for l in open(os.path.join(d, "o.txt")).read().splitlines()[1:]]
         self.assertEqual(rows, [["+", "GG", "AG"], ["-", "GG", "AG"]])
 
-    def test_current_dot_strand_treated_as_minus(self):
-        """HISAT2 omits XS for non-canonical junctions without annotation; TieCov then
-        writes strand '.', which sample_analysis treats as minus strand."""
+    def _classify(self, rows):
         d = tmpdir(); t = strand_fixture(d)
         bed = os.path.join(d, "j.bed")
-        write_junction_bed(bed, [(*t["plus"][:3], 150, ".")])
-        sa.extract_pair_seqs([bed, os.path.join(d, "genome.fa"), os.path.join(d, "o.txt")], 100)
-        row = open(os.path.join(d, "o.txt")).read().splitlines()[1].split("\t")
-        self.assertEqual((row[2], row[3]), ("CT", "CC"))  # rc-swapped GG-AG
+        write_junction_bed(bed, rows(t))
+        out = os.path.join(d, "o.txt")
+        sa.extract_pair_seqs([bed, os.path.join(d, "genome.fa"), out], 100)
+        import pandas as pd
+        return pd.read_csv(out, sep="\t"), out
 
-    @unittest.expectedFailure
-    def test_correct_dot_strand_plus_junction_keeps_true_motif(self):
-        d = tmpdir(); t = strand_fixture(d)
-        bed = os.path.join(d, "j.bed")
-        write_junction_bed(bed, [(*t["plus"][:3], 150, ".")])
-        sa.extract_pair_seqs([bed, os.path.join(d, "genome.fa"), os.path.join(d, "o.txt")], 100)
-        row = open(os.path.join(d, "o.txt")).read().splitlines()[1].split("\t")
-        self.assertEqual((row[2], row[3]), ("GG", "AG"))
+    def test_dot_strand_gets_no_single_motif(self):
+        """Regression for S.2: TieCov writes '.' when HISAT2 set no XS tag; such
+        records used to be reverse-complemented as if minus strand (GG-AG -> CT-CC)."""
+        df, _ = self._classify(lambda t: [(*t["plus"][:3], 150, ".")])
+        r = df.iloc[0]
+        self.assertEqual((r.strand, r.donor, r.acceptor), (".", ".", "."))
+
+    def test_dot_strand_keeps_both_orientation_candidates(self):
+        df, _ = self._classify(lambda t: [(*t["plus"][:3], 150, "."), (*t["minus"][:3], 150, ".")])
+        plus, minus = df.iloc[0], df.iloc[1]
+        self.assertEqual(plus.motif_if_plus, "GG-AG")    # true motif: + orientation
+        self.assertEqual(minus.motif_if_minus, "GG-AG")  # true motif: - orientation
+        self.assertEqual(plus.motif_if_minus, "CT-CC")
+        self.assertEqual(minus.motif_if_plus, "CT-CC")
+
+    def test_three_strand_states_preserved(self):
+        df, _ = self._classify(lambda t: [(*t["plus"][:3], 150, "+"), (*t["plus"][:3], 150, "."),
+                                          (*t["minus"][:3], 150, "-")])
+        self.assertEqual(list(df.strand), ["+", ".", "-"])
+        self.assertEqual(list(df.donor + "-" + df.acceptor), ["GG-AG", ".-.", "GG-AG"])
+        self.assertEqual(list(df.motif_if_plus), ["GG-AG", "GG-AG", "CT-CC"])
+        self.assertEqual(list(df.motif_if_minus), ["CT-CC", "CT-CC", "GG-AG"])
+
+    def test_unexpected_strand_value_fails(self):
+        with self.assertRaises(ValueError):
+            self._classify(lambda t: [(*t["plus"][:3], 150, "?")])
+
+    def test_motif_frequencies_exclude_unknown_strand(self):
+        _, out = self._classify(lambda t: [(*t["plus"][:3], 150, "+"), (*t["minus"][:3], 300, ".")])
+        res = sa.data_processing(out)
+        self.assertEqual(list(res["donor-acceptor"]), ["GG-AG"])
+        self.assertEqual(int(res["count"].sum()), 150)
 
 
 class TestMANEValidation(unittest.TestCase):

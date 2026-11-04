@@ -77,6 +77,20 @@ class TestCache(unittest.TestCase):
         self.assertEqual(os.path.getmtime(seqs), m1)
 
 
+    def test_regenerates_seqs_in_old_format(self):
+        """A seqs file written before S.2 (no motif candidate columns) is not reused."""
+        d = tmpdir()
+        dirs = make_four_modes(d, lambda t: [(*t["plus"][:3], 150, "+")])
+        g = os.path.join(d, "genome.fa")
+        sa.read_analysis_result(dirs["rd"], dirs["re"], g, 100)
+        seqs = os.path.join(dirs["re"], "filtered_splice_pair_seqs.txt")
+        rows = open(seqs).read().splitlines()
+        old = ["\t".join(r.split("\t")[:6]) for r in rows]
+        open(seqs, "w").write("\n".join(old) + "\n")
+        sa.read_analysis_result(dirs["rd"], dirs["re"], g, 100)
+        self.assertEqual(open(seqs).readline(), sa.SEQS_HEADER)
+
+
 class TestEmpty(unittest.TestCase):
     def test_main_with_no_junctions_writes_all_figures(self):
         import sys

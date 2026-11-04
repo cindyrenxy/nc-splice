@@ -23,38 +23,64 @@ plt.rc('ytick', labelsize=14)
 plt.rc('figure', titlesize=16)
 
 
+SEQS_HEADER = "chrom\tstrand\tdonor\tacceptor\tcount\tattribute\tmotif_if_plus\tmotif_if_minus\n"
+STRANDED = ("+", "-")
+UNKNOWN_STRAND = "."
+
+
 def extract_pair_seqs(files, min_junction_reads):
     """Extract donor/acceptor dinucleotide sequences from a tiecov junction BED,
-    keeping junctions with read support >= min_junction_reads."""
+    keeping junctions with read support >= min_junction_reads.
+
+    Strand states '+', '-' and '.' are kept distinct. For '+'/'-' the donor and
+    acceptor columns hold the strand-specific (sense) dinucleotides. TieCov writes
+    '.' when HISAT2 set no XS tag (non-canonical junctions not annotated in the
+    index); no single motif is assigned to those records: donor/acceptor are '.'
+    (ambiguous) and both orientation candidates are always written in
+    motif_if_plus / motif_if_minus. Previously '.' was treated as minus (S.2)."""
     coords, ref, output = files
     ref_genome = SeqIO.to_dict(SeqIO.parse(ref, "fasta"))
 
     with open(coords) as f, open(output, "w") as out_f:
         next(f)  # skip header
-        out_f.write("chrom\tstrand\tdonor\tacceptor\tcount\tattribute\n")
+        out_f.write(SEQS_HEADER)
         for line in f:
             chrom, donor_start, acceptor_end, id_, count, strand = line.strip().split("\t")
             donor_start, acceptor_end, count = int(donor_start), int(acceptor_end), int(count)
+            if strand not in STRANDED and strand != UNKNOWN_STRAND:
+                raise ValueError(f"unexpected strand {strand!r} in {coords}: {line!r}")
 
             if count >= min_junction_reads:  # biological threshold (config: min_junction_reads)
+                left = ref_genome[chrom].seq[donor_start:donor_start + 2]
+                right = ref_genome[chrom].seq[acceptor_end - 2:acceptor_end]
+                motif_plus = f"{left}-{right}"
+                motif_minus = f"{right.reverse_complement()}-{left.reverse_complement()}"
                 if strand == '+':
-                    donor_seq = ref_genome[chrom].seq[donor_start:donor_start + 2]
-                    acceptor_seq = ref_genome[chrom].seq[acceptor_end - 2:acceptor_end]
+                    donor_seq, acceptor_seq = left, right
+                elif strand == '-':
+                    donor_seq, acceptor_seq = right.reverse_complement(), left.reverse_complement()
                 else:
-                    donor_seq = ref_genome[chrom].seq[acceptor_end - 2:acceptor_end].reverse_complement()
-                    acceptor_seq = ref_genome[chrom].seq[donor_start:donor_start + 2].reverse_complement()
+                    donor_seq = acceptor_seq = UNKNOWN_STRAND
 
                 attribute = (
                     f'junction_id "{id_}"; '
                     f'junction_start "{donor_start}"; '
                     f'junction_end "{acceptor_end}"'
                 )
-                out_f.write(f"{chrom}\t{strand}\t{donor_seq}\t{acceptor_seq}\t{count}\t{attribute}\n")
+                out_f.write(f"{chrom}\t{strand}\t{donor_seq}\t{acceptor_seq}\t{count}\t{attribute}"
+                            f"\t{motif_plus}\t{motif_minus}\n")
 
 
 def data_processing(file):
     df = pd.read_csv(file, sep='\t')
     df["count"] = pd.to_numeric(df["count"], errors='coerce')
+    # Motif frequencies are strand-specific: unknown-strand records have no single
+    # motif and are excluded (reported, and quantified by strand_audit.py).
+    unknown = ~df["strand"].isin(STRANDED)
+    if unknown.any():
+        log.info("%s: excluding %d unknown-strand records (%d reads) from motif frequencies",
+                 file, int(unknown.sum()), int(df.loc[unknown, "count"].sum()))
+    df = df[~unknown].copy()
     df["donor-acceptor"] = df["donor"] + "-" + df["acceptor"]
     df = df[df["count"] >= 5]
     result = df.groupby("donor-acceptor")["count"].sum().reset_index()
@@ -100,6 +126,9 @@ def _cache_is_current(mode_dir):
     ]
     if not all(os.path.exists(p) for p in derived):
         return False
+    with open(derived[0]) as fh:  # seqs written by an older format must be regenerated
+        if fh.readline() != SEQS_HEADER:
+            return False
     bed_mtime = os.path.getmtime(bed) if os.path.exists(bed) else 0
     return all(os.path.getmtime(p) >= bed_mtime for p in derived)
 

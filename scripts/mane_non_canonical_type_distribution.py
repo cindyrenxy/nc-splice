@@ -23,6 +23,12 @@ CANONICAL_PAIRS = {"GT-AG", "GC-AG", "AT-AC"}
 
 def extract_validated_junctions(mane_pairs, em_dir):
     df = pd.read_csv(os.path.join(em_dir, "filtered_splice_pair_seqs.txt"), sep="\t")
+    # Motif types are strand-specific: unknown-strand ('.') records have no single
+    # motif (sample_analysis.py writes '.' for donor/acceptor) and are excluded.
+    unknown = ~df["strand"].isin(["+", "-"])
+    if unknown.any():
+        log.info("%s: excluding %d unknown-strand records from motif types", em_dir, int(unknown.sum()))
+    df = df[~unknown].copy()
     df["donor-acceptor"] = df["donor"] + "-" + df["acceptor"]
     df = df[df["donor-acceptor"].isin(mane_pairs)]
     df_selected = df[["donor-acceptor", "count"]]

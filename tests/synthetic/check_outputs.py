@@ -69,15 +69,11 @@ def model_tiecov_strand(j, mode):
     return "."
 
 
-def labelled_motif(j, tiecov_strand):
-    """Dinucleotides sample_analysis.py reports: any strand other than '+' is treated
-    as minus (reverse complement, donor/acceptor swapped)."""
-    if tiecov_strand != ".":
-        return j["motif"]          # strand known (equals design strand here)
-    if j["strand"] == "-":
-        return j["motif"]          # '.' handled as minus: correct by coincidence
-    d, a = j["motif"].split("-")   # '.' on a + strand junction: read as if minus
-    return f"{rc(a)}-{rc(d)}"
+def orientation_candidates(j):
+    """(motif_if_plus, motif_if_minus) for a designed junction."""
+    d, a = j["motif"].split("-")
+    other = f"{rc(a)}-{rc(d)}"
+    return (j["motif"], other) if j["strand"] == "+" else (other, j["motif"])
 
 
 def main():
@@ -145,11 +141,12 @@ def main():
     for mode in MODES:
         for style in STYLES:
             seqs = read_tsv(os.path.join(R, f"junctions/{mode}/{style}/filtered_splice_pair_seqs.txt"))
-            got = {}
+            got, cand = {}, {}
             for r in seqs:
                 a = dict(re.findall(r'(\w+) "([^"]+)"', r["attribute"]))
-                got[(r["chrom"], int(a["junction_start"]), int(a["junction_end"]))] = \
-                    (f'{r["donor"]}-{r["acceptor"]}', int(r["count"]))
+                k = (r["chrom"], int(a["junction_start"]), int(a["junction_end"]))
+                got[k] = (f'{r["donor"]}-{r["acceptor"]}', int(r["count"]))
+                cand[k] = (r["motif_if_plus"], r["motif_if_minus"])
             want = {(j["chrom"], j["start0"], j["end"]): j for j in J if j["expected_in_seqs"]}
             ck.check("truth", f"{mode}/{style}: only junctions with >= 100 reads kept",
                      set(got) == set(want), f"missing {set(want) - set(got)}, extra {set(got) - set(want)}")
@@ -157,17 +154,19 @@ def main():
                    and want[k]["strand"] == model_tiecov_strand(want[k], mode)
                    and got[k][0] != want[k]["motif"]}
             ck.check("truth", f"{mode}/{style}: dinucleotides correct where strand is known", not bad, f"{bad}")
-            bad = {want[k]["label"]: (got[k][0], labelled_motif(want[k], ".")) for k in want if k in got
-                   and model_tiecov_strand(want[k], mode) == "."
-                   and got[k][0] != labelled_motif(want[k], ".")}
-            ck.check("char", f"{mode}/{style}: '.'-strand junctions labelled as minus strand", not bad, f"{bad}")
+            bad = {want[k]["label"]: got[k][0] for k in want if k in got
+                   and model_tiecov_strand(want[k], mode) == "." and got[k][0] != ".-."}
+            ck.check("truth", f"{mode}/{style}: unknown-strand junctions get no single motif", not bad, f"{bad}")
+            bad = {want[k]["label"]: cand[k] for k in want if k in cand
+                   and cand[k] != orientation_candidates(want[k])}
+            ck.check("truth", f"{mode}/{style}: both orientation motif candidates correct", not bad, f"{bad}")
 
     print("== MANE validation (mane_validated_junction)")
     for mode in MODES:
         rows = read_tsv(os.path.join(R, f"junctions/{mode}/edge_matching/conserved_non_canonical.csv"))
         got = {(r["chrom"], int(r["start"]), int(r["end"])) for r in rows}
         cur = {(j["chrom"], j["start0"], j["end"]) for j in J if j["expected_conserved_current_code"]
-               and labelled_motif(j, model_tiecov_strand(j, mode)) == j["motif"]}
+               and model_tiecov_strand(j, mode) != "."}
         correct = {(j["chrom"], j["start0"], j["end"]) for j in J if j["expected_conserved_correct"]}
         ck.check("char", f"{mode}/em: conserved set == current-code expectation", got == cur,
                  f"got {got}, expected {cur}")
