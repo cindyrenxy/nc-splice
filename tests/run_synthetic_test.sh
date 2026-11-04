@@ -137,6 +137,22 @@ echo "  CHAR  hisat2 2.2.1 AS/YS score tags differ between -p 1 and -p >1 on ${n
 echo "        (non-canonical spliced reads: AS:i:0 single-threaded vs AS:i:-12 multi-threaded;"
 echo "         not used by tiebrush/tiecov or any downstream step)"
 
+step "9b. Junction reads split across XS states are summed (real tiebrush -E + tiecov)"
+# Remove XS from every second ref-mode read: each junction becomes two TieCov
+# records ('+'/'-' and '.') of ~70 reads, neither reaching 100 on its own.
+D=/tmp/ncs_xssplit; rm -rf "$D"; mkdir -p "$D/em"
+for s in SYN01 SYN02; do
+    samtools view -h "results/synthetic/alignment/ref_sorted/$s.sorted.bam" \
+        | awk -F'\t' -v OFS='\t' '/^@/ {print; next}
+              {n++; if (n % 2 == 0) {o=$1; for (i=2; i<=NF; i++) if ($i !~ /^XS:A:/) o=o OFS $i; $0=o} print}' \
+        | samtools view -b -o "$D/$s.bam" -
+done
+ls "$D"/SYN0?.bam > "$D/list.txt"
+tiebrush -E -o "$D/merged.bam" "$D/list.txt" 2>/dev/null
+tiecov -j "$D/em/filtered.out.junctions.bed" "$D/merged.bam" 2>/dev/null
+if python tests/synthetic/check_xs_split.py "$D" > /tmp/ncs_xssplit.log 2>&1; then
+    ok "$(tail -1 /tmp/ncs_xssplit.log)"; else bad "xs-split aggregation"; cat /tmp/ncs_xssplit.log; fi
+
 step "10. Data-preparation stage through Snakemake (file:// 'remote', no network)"
 # Same synthetic data, but obtained via the production download rules: manifest
 # with per-mate URL + MD5, gzipped references with MD5, verify_fastq_md5 gating align.
