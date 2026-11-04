@@ -202,7 +202,8 @@ results/v37/
 │   ├── ref/default/
 │   ├── ref/edge_matching/
 │   ├── no_ref/default/
-│   └── no_ref/edge_matching/     # merged.bam, filtered_merged.bam, junction BED, seqs CSVs
+│   ├── no_ref/edge_matching/     # merged.bam, filtered_merged.bam, junction BED, seqs CSVs
+│   └── strand_audit.tsv          # unknown-strand / MANE match-type audit (all four modes)
 └── conservation/
     ├── em/                       # ref edge-matching conservation
     └── em_no_ref/                # no-ref edge-matching conservation
@@ -212,13 +213,21 @@ Running with `config.v42.yaml` produces an identical tree under `results/v42/` a
 
 ---
 
-## Open Scientific Issues (do NOT fix without owner approval)
+## Strand Handling (S.1 / S.2 fixed 2026-11-03, owner-approved)
 
-Pinned by `tests/unit/test_strand_coordinates.py` (current behaviour asserted; correct
-behaviour as `expectedFailure`) and `tests/synthetic/check_outputs.py` `[char]` checks:
+Pinned by `tests/unit/test_strand_coordinates.py`, `tests/unit/test_strand_audit.py` and the
+`[truth]` checks in `tests/synthetic/check_outputs.py`. Do not change without owner approval:
 
-1. ~~Minus-strand MANE coordinates 2 bp inside the intron~~ — FIXED (S.1, owner-approved 2026-11-03). Historical conserved set (19 rows) contains + strand junctions only.
-2. `sample_analysis.py` — TieCov strand `.` (HISAT2 sets no XS for unannotated non-canonical junctions) is treated as minus, so + strand non-canonical junctions get reverse-complemented dinucleotides.
+1. Junction identity is the structural key `(chrom, intron_left, intron_right)`, TieCov BED
+   convention; MANE intron bounds are strand-label-independent (S.1).
+2. Strand states `+`, `-`, `.` stay distinct. `.` never receives a single motif; both orientation
+   candidates are kept (`motif_if_plus`, `motif_if_minus`) and `.` records are excluded from
+   strand-specific motif frequencies (S.2).
+3. MANE matches carry `match_type` (`strand_confirmed` / `unknown_strand` / `strand_conflict`).
+   An `unknown_strand` match is a coordinate match, not strand evidence.
+
+Open (owner decision, S.8): whether and how to infer strand for `.` junctions (e.g. from the
+overlapping MANE gene) so that no-ref non-canonical motifs can be classified.
 
 ---
 

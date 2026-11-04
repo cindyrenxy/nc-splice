@@ -86,16 +86,22 @@ The synthetic dataset (`tests/synthetic/make_synthetic.py`, regenerated determin
 below the 100-read threshold, an unannotated junction, and a non-MANE gene). Expected outcomes are
 written to `tests/synthetic/data/expected.json` and checked by `tests/synthetic/check_outputs.py`.
 
-## Known scientific issues (open, not changed)
+## Strand handling (S.1 / S.2, fixed 2026-11-03)
 
-These are pinned by tests and documented in `DEVELOPMENT_PLAN.md`; fixing them changes results
-and needs an explicit decision:
+- **Coordinates.** Junctions are compared on the structural key `(chrom, intron_left,
+  intron_right)` in the TieCov junction-BED convention `[intron_start0, intron_end)`. MANE
+  intron bounds are derived without the strand label (previously minus-strand MANE introns were
+  2 bp inside the intron and were never validated).
+- **Strand states.** `+`, `-` and `.` are kept distinct. TieCov writes `.` when HISAT2 set no `XS`
+  tag (non-canonical junctions not annotated in the index). `.` records get no single motif:
+  `donor`/`acceptor` are `.` in `filtered_splice_pair_seqs.txt`, and both orientation candidates
+  are written to `motif_if_plus` / `motif_if_minus`. Strand-specific motif frequencies (heatmaps,
+  MANE-type bar plots, non-canonical box plots) exclude `.` records.
+- **MANE matches.** `conserved_non_canonical.csv` lists every coordinate match with a
+  `match_type`: `strand_confirmed` (a record on the MANE strand), `unknown_strand` (only `.`:
+  a coordinate match, **not** evidence of transcription from the MANE strand) or
+  `strand_conflict`. `donor-acceptor` is the MANE annotation motif.
+- **Audit.** `results/{run}/junctions/strand_audit.tsv` quantifies unknown strand per mode
+  (records, unique junctions and read support, each with its own denominator), strand-state
+  collisions, match types, and the before/after change against the pre-fix logic.
 
-1. **Minus-strand MANE junctions are never validated.** `scripts/mane_validated_junction.py`
-   computes minus-strand MANE coordinates 2 bp inside the intron on both sides, so they cannot
-   match TieCov junctions. All 19 historical conserved junctions are plus-strand MANE introns.
-2. **Strand-unknown junctions are classified as minus strand.** HISAT2 sets no `XS` tag for
-   non-canonical junctions unless the site is annotated in the index; TieCov then reports strand
-   `.`, and `scripts/sample_analysis.py` reverse-complements those dinucleotides. Plus-strand
-   non-canonical junctions in no-reference mode (and unannotated ones in reference mode) are
-   therefore mislabelled.
