@@ -658,8 +658,8 @@ All changes committed incrementally to the `dev` branch. Merge to `main` only at
 | [x] 1.11 Retire `filter.sh` (redundant) | 50cdc8a | 1.10 |
 | [x] 1.12 Add `mkdir -p` for figures/ and results/ to master runner and scripts | 64e69df | 1.6 |
 | [x] 1.13 Write `run_pipeline.sh` master runner + `prepare_data.sh` (Tier 1) | 64e69df | 1.1, 1.6, 1.8 |
-| [ ] 1.14 Add `data/test/` with one-sample chr22 subset and document | `test: add test dataset and update README` | — |
-| [ ] 1.15 Validate Phase 1 end-to-end on test data | `validate: Phase 1 end-to-end test passed` | All above |
+| [x] 1.14 Test dataset: replaced by deterministic synthetic dataset (`tests/synthetic/`) instead of a chr22 subset | 2e1ec25 | — |
+| [x] 1.15 Validate Phase 1 end-to-end on test data | a1e5840 — `run_pipeline.sh` on synthetic data, byte-identical to Snakemake | All above |
 
 **Can be skipped without weakening the project:**
 - Merging `alignment.sh` + `alignment_no_ref.sh` (tasks 1.9) — two clean parameterized scripts is acceptable
@@ -678,8 +678,8 @@ All changes committed incrementally to the `dev` branch. Merge to `main` only at
 | [x] 2.7 Add `mane_validated` and `mane_non_canonical` rules | (same commit as 2.1) | 2.6 |
 | [x] 2.8 Add `flank_junctions`, `build_blast_db`, and `conservation_blast` rules | (same commit as 2.1) | 2.7 |
 | [x] 2.9 Add `plot_conservation` rule; finalize `rule all` | (same commit as 2.1) | 2.8 |
-| [ ] 2.10 Dry-run and fix DAG errors | `snakemake: fix dry-run errors` | Snakemake installed on EC2 |
-| [ ] 2.11 Validate on test data with `--use-conda` | `validate: Phase 2 Snakemake test run passed` | 2.10 |
+| [x] 2.10 Dry-run and fix DAG errors | f5508ee..a46044c — production dry-run 160 jobs (v37, v42) | Snakemake in Docker image |
+| [x] 2.11 Validate on test data | synthetic integration test in Docker (31/31); `--use-conda` path not exercised | 2.10 |
 
 ### Phase 2b Tasks (Hardening, container, synthetic test) — added after second audit
 
@@ -687,19 +687,41 @@ Bugs found in the read-only audit (see audit report, 2026-11-03). One commit per
 
 | Task | Notes |
 |------|-------|
-| [ ] H.1 Fix Snakefile `configfile` path (resolved relative to CWD, not Snakefile) | was `../config/config.yaml` |
-| [ ] H.2 Fix `sample_analysis.py` cache so Snakemake reruns regenerate declared outputs | cache skipped writing `filtered_splice_pair_seqs.txt` |
-| [ ] H.3 Make GNU awk / GNU grep requirement explicit (`gawk`, env-provided `grep`) | `match(..., arr)` is gawk-only; mawk is Ubuntu default |
-| [ ] H.4 Empty-input handling in `flank_conserved_junction.py`, `plot_conservation.py`, BLAST rule | crashed with UnboundLocalError / EmptyDataError |
-| [ ] H.5 Wire `min_junction_reads` from config to `sample_analysis.py` (value stays 100) | was hard-coded; config key unused |
-| [ ] H.6 Add `threads`, `resources`, `benchmark` to Snakemake rules | none defined |
-| [ ] H.7 SAM as `temp()`; annotation-independent no-ref index shared; `indexes` target | ~600 GB SAM retained otherwise |
-| [ ] H.8 Declare all tool dependencies (`conda:` on every rule; pinned env; tool check) | tool rules had no env |
-| [ ] H.9 Minus-strand MANE coordinate ground-truth investigation (report only, no logic change) | `mane_validated_junction.py:41-46` |
-| [ ] H.10 Single Docker image (pinned env + lock files, static TieBrush build) | linux/amd64 (EC2) + linux/arm64 (Apple Silicon) |
-| [ ] H.11 Synthetic integration dataset + expected outputs + unit tests | `tests/` |
-| [ ] H.12 Sample manifest (17 ENA runs) + Snakemake download rules with MD5 / partial-file handling | `config/samples.tsv` |
-| [ ] H.13 Run all local tests and record results | |
+| [x] H.1 Fix Snakefile `configfile` path (resolved relative to CWD, not Snakefile) | f5508ee |
+| [x] H.2 Fix `sample_analysis.py` cache so Snakemake reruns regenerate declared outputs | 4e3ea04 |
+| [x] H.3 Make GNU awk / GNU grep requirement explicit (`gawk`, env-provided `grep`) | 61e3534 |
+| [x] H.4 Empty-input handling (flank, plot_conservation, mane_non_canonical, sample_analysis) | eabe3b8 — blastn/bedtools already handle empty input |
+| [x] H.5 Wire `min_junction_reads` from config to `sample_analysis.py` (value stays 100) | b056ca8 |
+| [x] H.6 Add `threads`, `resources`, `benchmark` to Snakemake rules | 5ebf8b0 — hisat2 `-p --reorder`: identical alignments (see S.4) |
+| [x] H.7 SAM as `temp()`; shared no-ref index; `indexes` target | 75cca3b |
+| [x] H.8 Declare all tool dependencies (`conda:` on every rule; pinned env; tool check) | 2887b78, 380905a (Snakemake 8 needs `conda` even without --use-conda) |
+| [x] H.9 Minus-strand coordinate ground-truth investigation (report only, no logic change) | 2e1ec25 — confirmed; see S.1, S.2 |
+| [x] H.10 Single Docker image (pinned env + lock files, static TieBrush build) | 3509624, 0e0d16a, e3d351d — arm64 + amd64 built; outputs byte-identical across arch |
+| [x] H.11 Synthetic integration dataset + expected outputs + unit tests | 2e1ec25, 39d42a7 |
+| [x] H.12 Sample manifest (17 ENA runs) + download rules with MD5 / partial-file handling | 594b7f4, a46044c |
+| [x] H.13 Run all local tests and record results | unit 24 OK (incl. 2 expected failures); integration 31/31 on arm64 and amd64 |
+
+Issues found while executing the workflow for the first time (all fixed):
+
+| Fix | Commit |
+|-----|--------|
+| [x] H.14 awk braces in `prepare_mane` parsed as Snakemake format fields (rule could never run) | 57d52bf |
+| [x] H.15 BLAST DB path hard-coded (tests would overwrite production DBs); `.nhr` sentinel breaks on multi-volume DBs | 6d97c46 |
+| [x] H.16 Sorted BAMs not declared as `extract_junctions` inputs (lost BAM -> tiebrush on missing file) | b3aa129 |
+| [x] H.17 Default config merged underneath `--configfile` (v42/test runs silently inherited v37 keys) | 9d6257a |
+| [x] H.18 `load_config.sh` clobbered caller's `SCRIPT_DIR`; `run_pipeline.sh` could never run | a1e5840 |
+
+### Open scientific decisions (owner) — behaviour unchanged, pinned by tests
+
+| Item | Finding | Evidence |
+|------|---------|----------|
+| [ ] S.1 Minus-strand MANE validation | `mane_validated_junction.py:41-46` uses start=acceptor_end, end=donor_start for `-` strand: 2 bp inside the intron on both sides, never equal to TieCov coordinates. Minus-strand junctions are never validated. Correct mapping would be start=acceptor_start, end=donor_end. | Synthetic J5 dropped; unit tests; all 19 historical conserved junctions map to + strand MANE v37 introns (MANE introns are 50/50 by strand; p ~ 2e-6) |
+| [ ] S.2 Strand `.` treated as minus | HISAT2 2.2.1 sets no XS for non-canonical junctions unless annotated in the `--ss` index; TieCov writes `.`; `sample_analysis.py` reverse-complements. All no-ref non-canonical and unannotated ref-mode non-canonical + strand junctions are mislabelled (e.g. GA-AG -> CT-TC) and cannot be MANE-validated. | Synthetic J8/J9 `[char]` checks |
+| [ ] S.3 Chimp assembly identity | Historical BLAST subject NC_072398.2 belongs to RefSeq GCF_028858775.2 = NHGRI_mPanTro3-v2.1_pri; repo filename says "v2.0"; prepare_data.sh suggested GCA (NCBI: not identical). Config now pins GCF_028858775.2 + MD5. | NCBI assembly report |
+| [ ] S.4 HISAT2 AS/YS tags depend on `-p` | Alignments (positions, CIGAR, flags, MAPQ, order with --reorder) identical; only AS/YS differ for non-canonical spliced reads (0 vs -12). Not used downstream. | `tests/run_synthetic_test.sh` step 9 |
+| [ ] S.5 Ref-guided index genome | HPC used prebuilt `hg38c_gencode.v37`; workflow builds from GRCh38.p13 (all regions incl. alts/patches) + v37 GTF. Owner accepted rebuilding on EC2; results may differ from historical ref-mode alignment. | audit |
+| [ ] S.6 Historical duplicate row | historical conserved set has 19 rows but 18 unique junctions (rows 15/16 identical, chr5:140659834-140660114) | `git show 32b9c3c:conserved_junctions.fa` |
+| [ ] S.7 TieBrush `-E` semantics | TieBrush docs: `-E/--exon` groups reads with identical exon boundaries; CLAUDE.md calls it "edge-matching". Flag unchanged; wording only. | TieBrush README |
 
 ### Phase 3 Tasks (AWS EC2 Validation)
 
