@@ -227,11 +227,12 @@ Pinned by `tests/unit/test_strand_coordinates.py`, `tests/unit/test_sample_analy
 3. MANE matching uses coordinates only; XS strand is never required to agree with MANE. MANE
    strand (GTF column 7) defines the motif. `xs_agrees_with_mane` is QC only. Coordinates
    annotated on both strands are not assigned a strand and are excluded from the non-canonical set.
-4. Junctions without an XS consensus get no single motif and are excluded from strand-specific
-   motif frequencies (S.2).
+4. Motif orientation (S.8): junctions at MANE intron coordinates use the MANE strand, whatever
+   their XS; other junctions use the XS consensus; otherwise orientation is `unknown` (no motif,
+   excluded from motif frequencies). Never assign a strand that is not one of these.
 
-Open: S.8 (strand inference for no-XS junctions in motif figures); XS/MANE disagreement among
-coordinate-matched junctions is to be examined after the real-data run.
+Open: S.11, XS/MANE disagreement among coordinate-matched junctions, to be examined after the
+real-data run.
 
 ---
 

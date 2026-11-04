@@ -101,13 +101,18 @@ written to `tests/synthetic/data/expected.json` and checked by `tests/synthetic/
   MANE transcript's (GTF column 7). Coordinates shared by several MANE transcripts are reported
   once (`transcript_id` joined by `,`); coordinates annotated on both strands get
   `donor-acceptor = ambiguous` and are left out of the non-canonical set.
+- **Motif orientation.** `donor`/`acceptor` in `filtered_splice_pair_seqs.txt` are read in the
+  orientation given by `strand`, recorded in `orientation`: `mane` (coordinates are a MANE intron:
+  MANE transcript strand, whatever the XS states), `xs` (no MANE intron: XS consensus) or
+  `unknown` (neither; `strand`/`donor`/`acceptor` are `.`, both candidates in `motif_if_plus` /
+  `motif_if_minus`). Unknown-orientation junctions are excluded from the motif-frequency figures
+  and counted in `strand_audit.tsv`. Each structural junction is one row, so it contributes once
+  to the read-weighted motif counts.
 - **XS strand (QC only).** XS is set per read by HISAT2 from a canonical motif of any splice in
   the read, or from an annotated splice site (ref index only); never from read orientation.
   `xs_strand` is the consensus of the summed records (`.` if none or `+` and `-` both),
   `xs_strands` lists the states, `xs_agrees_with_mane` compares it with the MANE strand. None of
-  them filters. Junctions without an XS consensus get no single motif (`donor`/`acceptor` `.`;
-  both candidates in `motif_if_plus` / `motif_if_minus`) and are excluded from the strand-specific
-  motif-frequency figures.
+  them filters.
 - **QC table.** `results/{run}/junctions/strand_audit.tsv` (per mode, explicit units and
   denominators): XS-unknown fractions, junctions split across XS states, junctions passing only
   when summed, coordinate matches, `xs_agrees_with_mane`, and the pre-fix (legacy) comparison.
