@@ -70,14 +70,13 @@ def observed_junction_table(seqs_file):
     """Observed junctions from filtered_splice_pair_seqs.txt: one row per structural
     junction, read support already summed over XS states and thresholded by
     sample_analysis.py. xs_strand is the XS consensus ('+', '-' or '.')."""
-    em = pd.read_csv(seqs_file, sep='\t', dtype={"strand": str, "xs_strands": str})
+    em = pd.read_csv(seqs_file, sep='\t', dtype={"xs_strand": str, "xs_strands": str})
     cols = JUNCTION_KEY + ["count", "xs_strand", "xs_strands"]
     if em.empty:
         return pd.DataFrame({c: pd.Series(dtype=int if c in ("start", "end", "count") else object)
                              for c in cols})
     em["start"] = em["attribute"].str.extract(r'junction_start\s+"(\d+)"').astype(int)
     em["end"] = em["attribute"].str.extract(r'junction_end\s+"(\d+)"').astype(int)
-    em = em.rename(columns={"strand": "xs_strand"})
     return em[cols]
 
 

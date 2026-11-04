@@ -47,3 +47,13 @@ def write_junction_bed(path, rows):
         fh.write("track name=junctions\n")
         for i, (c, s, e, n, st) in enumerate(rows, 1):
             fh.write(f"{c}\t{s}\t{e}\tJUNC{i:08d}\t{n}\t{st}\n")
+
+
+def mane_sites(d):
+    """Write d/sites.csv (splice_sites.mane.csv format) from strand_fixture's mane.gtf."""
+    import helpers
+    coords = helpers.extract_pair_coordinates(os.path.join(d, "mane.gtf"))
+    coords.to_csv(os.path.join(d, "coords.bed"), sep="\t", index=False)
+    helpers.extract_pair_seqs([os.path.join(d, "coords.bed"), os.path.join(d, "genome.fa"),
+                               os.path.join(d, "sites.csv")])
+    return os.path.join(d, "sites.csv")

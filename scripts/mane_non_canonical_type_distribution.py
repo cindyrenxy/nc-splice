@@ -23,11 +23,13 @@ CANONICAL_PAIRS = {"GT-AG", "GC-AG", "AT-AC"}
 
 def extract_validated_junctions(mane_pairs, em_dir):
     df = pd.read_csv(os.path.join(em_dir, "filtered_splice_pair_seqs.txt"), sep="\t")
-    # Motif types are strand-specific: unknown-strand ('.') records have no single
-    # motif (sample_analysis.py writes '.' for donor/acceptor) and are excluded.
+    # Motif types need an orientation: junctions at MANE intron coordinates are
+    # oriented by the MANE strand, others by XS; junctions of unknown orientation
+    # (sample_analysis.py writes '.' for strand/donor/acceptor) are excluded.
     unknown = ~df["strand"].isin(["+", "-"])
     if unknown.any():
-        log.info("%s: excluding %d unknown-strand records from motif types", em_dir, int(unknown.sum()))
+        log.info("%s: excluding %d junctions of unknown orientation from motif types",
+                 em_dir, int(unknown.sum()))
     df = df[~unknown].copy()
     df["donor-acceptor"] = df["donor"] + "-" + df["acceptor"]
     df = df[df["donor-acceptor"].isin(mane_pairs)]

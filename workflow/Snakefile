@@ -531,6 +531,7 @@ rule sample_analysis:
         no_ref_em_jxn  = f"{R}/junctions/no_ref/edge_matching/filtered.out.junctions.bed",
         genome         = GENOME,
         mane_analysis  = f"{R}/mane/splice_pair_analysis.csv",
+        mane_sites     = f"{R}/mane/splice_sites.mane.csv",   # orients MANE-matched junctions
     output:
         # Sequence files consumed by downstream rules
         ref_em_seqs    = f"{R}/junctions/ref/edge_matching/filtered_splice_pair_seqs.txt",
@@ -580,6 +581,7 @@ rule sample_analysis:
             --no-ref-em-dir      {params.no_ref_em} \
             --genome             {input.genome} \
             --mane-analysis      {input.mane_analysis} \
+            --mane-sites         {input.mane_sites} \
             --min-junction-reads {params.min_reads} \
             --figures            {params.figures} 2>{log}
         """

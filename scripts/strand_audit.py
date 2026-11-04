@@ -95,11 +95,18 @@ def record_metrics(rows, mode, bed, threshold):
 
 def analysis_metrics(rows, mode, seqs):
     lvl = "analysis_set"
-    no_cons = [r for r in seqs.values() if r["strand"] not in ("+", "-")]
+    total_reads = sum(int(r["count"]) for r in seqs.values())
+    for o in ("mane", "xs", "unknown"):
+        sel = [r for r in seqs.values() if r["orientation"] == o]
+        rows.add(mode, lvl, "all", f"junctions_motif_orientation_{o}", "unique_junctions",
+                 len(sel), len(seqs))
+        rows.add(mode, lvl, "all", f"read_support_motif_orientation_{o}", "reads",
+                 sum(int(r["count"]) for r in sel), total_reads)
+    no_cons = [r for r in seqs.values() if r["xs_strand"] not in ("+", "-")]
     rows.add(mode, lvl, "all", "junctions_without_xs_consensus", "unique_junctions",
              len(no_cons), len(seqs))
     rows.add(mode, lvl, "all", "read_support_without_xs_consensus", "reads",
-             sum(int(r["count"]) for r in no_cons), sum(int(r["count"]) for r in seqs.values()))
+             sum(int(r["count"]) for r in no_cons), total_reads)
     unknown_only = [r for r in no_cons if r["xs_strands"] == "."]
     rows.add(mode, lvl, "all", "xs_unknown_only_junctions_canonical_in_either_orientation",
              "unique_junctions",

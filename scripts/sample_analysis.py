@@ -1,4 +1,5 @@
 import argparse
+import functools
 import logging
 import os
 import sys
@@ -24,13 +25,26 @@ plt.rc('figure', titlesize=16)
 
 
 SEQS_HEADER = ("chrom\tstrand\tdonor\tacceptor\tcount\tattribute\t"
-               "motif_if_plus\tmotif_if_minus\txs_strands\n")
+               "motif_if_plus\tmotif_if_minus\txs_strand\txs_strands\torientation\n")
 STRANDED = ("+", "-")
 UNKNOWN_STRAND = "."
 STRAND_STATES = ("+", "-", ".")
 
 
-def extract_pair_seqs(files, min_junction_reads):
+@functools.lru_cache(maxsize=None)
+def mane_strands(mane_sites):
+    """{(chrom, start, end): MANE strand} for every MANE intron with an unambiguous
+    strand (GTF column 7), keyed by structural junction. Intron bounds and the
+    collapse of shared coordinates come from mane_validated_junction.py so both
+    scripts use one definition; coordinates annotated on both strands are omitted."""
+    import mane_validated_junction as mv  # imported here: it configures logging on import
+    mj = mv.mane_junction_table(mv.mane_intron_table(mane_sites))
+    mj = mj[mj["strand"].isin(STRANDED)]
+    return {(c, int(s), int(e)): st for c, s, e, st in
+            zip(mj["chrom"], mj["start"], mj["end"], mj["strand"])}
+
+
+def extract_pair_seqs(files, min_junction_reads, mane=None):
     """Extract donor/acceptor dinucleotides from a TieCov junction BED, one row per
     structural junction (chrom, intron_left, intron_right).
 
@@ -39,15 +53,18 @@ def extract_pair_seqs(files, min_junction_reads):
     so a read belongs to exactly one strand record. Records of the same structural
     junction are therefore summed across XS states ('+', '-', '.') before the
     min_junction_reads threshold is applied. Counts are never combined across
-    junction BEDs (alignment modes); each BED is TieBrush-merged over all samples,
-    as before.
+    junction BEDs (alignment modes); each BED is TieBrush-merged over all samples.
 
-    strand: XS consensus of the summed records: '+' or '-' if that is the only
-    stranded state present, otherwise '.' (no XS, or '+' and '-' both present).
-    donor/acceptor are the dinucleotides in that orientation, '.' when the strand
-    is '.'. Both orientation candidates are always written (motif_if_plus /
-    motif_if_minus); xs_strands lists the XS states that were summed."""
+    Motif orientation (strand; donor/acceptor are read in this orientation):
+      orientation=mane     the junction's coordinates are a MANE intron (mane dict):
+                           MANE transcript strand, whatever the XS states
+      orientation=xs       otherwise, the XS consensus when it is '+' or '-'
+      orientation=unknown  otherwise; strand, donor and acceptor are '.'
+    xs_strand is the XS consensus ('+'/'-' when it is the only stranded state,
+    else '.'); xs_strands lists the summed XS states. Both orientation candidates
+    are always written (motif_if_plus / motif_if_minus)."""
     coords, ref, output = files
+    mane = mane or {}
     ref_genome = SeqIO.to_dict(SeqIO.parse(ref, "fasta"))
 
     junctions = {}  # (chrom, start, end) -> {"ids": [...], "counts": {state: n}}; TieCov order
@@ -64,12 +81,19 @@ def extract_pair_seqs(files, min_junction_reads):
 
     with open(output, "w") as out_f:
         out_f.write(SEQS_HEADER)
-        for (chrom, donor_start, acceptor_end), j in junctions.items():
+        for key, j in junctions.items():
+            chrom, donor_start, acceptor_end = key
             count = sum(j["counts"].values())
             if count < min_junction_reads:  # biological threshold (config: min_junction_reads)
                 continue
             stranded = [st for st in STRANDED if st in j["counts"]]
-            strand = stranded[0] if len(stranded) == 1 else UNKNOWN_STRAND
+            xs_strand = stranded[0] if len(stranded) == 1 else UNKNOWN_STRAND
+            if key in mane:
+                strand, orientation = mane[key], "mane"
+            elif xs_strand in STRANDED:
+                strand, orientation = xs_strand, "xs"
+            else:
+                strand, orientation = UNKNOWN_STRAND, "unknown"
             left = ref_genome[chrom].seq[donor_start:donor_start + 2]
             right = ref_genome[chrom].seq[acceptor_end - 2:acceptor_end]
             motif_plus = f"{left}-{right}"
@@ -88,17 +112,18 @@ def extract_pair_seqs(files, min_junction_reads):
                 f'junction_end "{acceptor_end}"'
             )
             out_f.write(f"{chrom}\t{strand}\t{donor_seq}\t{acceptor_seq}\t{count}\t{attribute}"
-                        f"\t{motif_plus}\t{motif_minus}\t{xs_strands}\n")
+                        f"\t{motif_plus}\t{motif_minus}\t{xs_strand}\t{xs_strands}\t{orientation}\n")
 
 
 def data_processing(file):
     df = pd.read_csv(file, sep='\t')
     df["count"] = pd.to_numeric(df["count"], errors='coerce')
-    # Motif frequencies are strand-specific: junctions without an XS consensus have
-    # no single motif and are excluded (reported, and quantified by strand_audit.py).
+    # Motif frequencies are strand-specific: junctions of unknown orientation (no MANE
+    # intron, no XS consensus) have no single motif and are excluded (logged here,
+    # quantified by strand_audit.py). Each structural junction is one row.
     unknown = ~df["strand"].isin(STRANDED)
     if unknown.any():
-        log.info("%s: excluding %d junctions without XS strand (%d reads) from motif frequencies",
+        log.info("%s: excluding %d junctions of unknown orientation (%d reads) from motif frequencies",
                  file, int(unknown.sum()), int(df.loc[unknown, "count"].sum()))
     df = df[~unknown].copy()
     df["donor-acceptor"] = df["donor"] + "-" + df["acceptor"]
@@ -133,7 +158,7 @@ def heatmap(data, title):
     return fig
 
 
-def _cache_is_current(mode_dir):
+def _cache_is_current(mode_dir, mane_sites=None):
     """True only if every intermediate this script writes for mode_dir exists and
     is at least as new as the junction BED it was derived from. Previously only the
     analysis CSV was checked, so a rerun after Snakemake deleted the declared
@@ -149,16 +174,19 @@ def _cache_is_current(mode_dir):
     with open(derived[0]) as fh:  # seqs written by an older format must be regenerated
         if fh.readline() != SEQS_HEADER:
             return False
-    bed_mtime = os.path.getmtime(bed) if os.path.exists(bed) else 0
-    return all(os.path.getmtime(p) >= bed_mtime for p in derived)
+    inputs = [p for p in (bed, mane_sites) if p and os.path.exists(p)]
+    newest = max((os.path.getmtime(p) for p in inputs), default=0)
+    return all(os.path.getmtime(p) >= newest for p in derived)
 
 
-def read_analysis_result(default_dir, em_dir, genome, min_junction_reads):
-    """Extract and process junction sequences for one alignment-mode pair."""
+def read_analysis_result(default_dir, em_dir, genome, min_junction_reads, mane_sites=None):
+    """Extract and process junction sequences for one alignment-mode pair. MANE
+    introns (mane_sites = splice_sites.mane.csv) orient matching junctions."""
     default_csv = os.path.join(default_dir, "filtered_splice_pair_analysis.csv")
     em_csv = os.path.join(em_dir, "filtered_splice_pair_analysis.csv")
 
-    if not (_cache_is_current(default_dir) and _cache_is_current(em_dir)):
+    if not (_cache_is_current(default_dir, mane_sites) and _cache_is_current(em_dir, mane_sites)):
+        mane = mane_strands(mane_sites) if mane_sites else {}
         default_cov_files = [
             os.path.join(default_dir, "filtered.out.junctions.bed"),
             genome,
@@ -169,8 +197,8 @@ def read_analysis_result(default_dir, em_dir, genome, min_junction_reads):
             genome,
             os.path.join(em_dir, "filtered_splice_pair_seqs.txt"),
         ]
-        extract_pair_seqs(default_cov_files, min_junction_reads)
-        extract_pair_seqs(em_cov_files, min_junction_reads)
+        extract_pair_seqs(default_cov_files, min_junction_reads, mane)
+        extract_pair_seqs(em_cov_files, min_junction_reads, mane)
 
         # BUG FIX: was incorrectly reading from em_dir for default_result
         default_result = data_processing(os.path.join(default_dir, "filtered_splice_pair_seqs.txt"))
@@ -222,6 +250,9 @@ def main():
                         help="GRCh38 reference FASTA")
     parser.add_argument("--mane-analysis", required=True,
                         help="splice_pair_analysis.csv from mane_analysis step")
+    parser.add_argument("--mane-sites", required=True,
+                        help="splice_sites.mane.csv from mane_analysis step: junctions at MANE "
+                             "intron coordinates are oriented by the MANE transcript strand")
     parser.add_argument("--figures", required=True,
                         help="Figures output directory")
     parser.add_argument("--min-junction-reads", type=int, default=100,
@@ -235,12 +266,14 @@ def main():
 
     log.info("Processing ref alignment modes...")
     default_result, em_result = read_analysis_result(
-        args.ref_default_dir, args.ref_em_dir, args.genome, args.min_junction_reads
+        args.ref_default_dir, args.ref_em_dir, args.genome, args.min_junction_reads,
+        args.mane_sites
     )
 
     log.info("Processing no-ref alignment modes...")
     default_no_ref_result, em_no_ref_result = read_analysis_result(
-        args.no_ref_default_dir, args.no_ref_em_dir, args.genome, args.min_junction_reads
+        args.no_ref_default_dir, args.no_ref_em_dir, args.genome, args.min_junction_reads,
+        args.mane_sites
     )
 
     for result in [default_result, em_result, default_no_ref_result, em_no_ref_result]:

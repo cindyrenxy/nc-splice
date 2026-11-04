@@ -12,7 +12,7 @@ import unittest
 import matplotlib
 matplotlib.use("Agg")
 
-from _fixtures import strand_fixture, tmpdir, write_junction_bed
+from _fixtures import mane_sites, strand_fixture, tmpdir, write_junction_bed
 
 import helpers
 import mane_validated_junction as mv
@@ -101,6 +101,60 @@ class TestJunctionClassification(unittest.TestCase):
         res = sa.data_processing(out)
         self.assertEqual(list(res["donor-acceptor"]), ["GG-AG"])
         self.assertEqual(int(res["count"].sum()), 150)
+
+
+class TestMotifOrientation(unittest.TestCase):
+    """S.8: junctions at MANE intron coordinates are oriented by the MANE transcript
+    strand (GTF column 7), whatever their XS states; other junctions by XS when it
+    has a consensus, otherwise orientation 'unknown' (no motif)."""
+    def classify(self, rows, d=None):
+        import pandas as pd
+        d = d or tmpdir()
+        t = strand_fixture(d)
+        mane = sa.mane_strands(mane_sites(d))
+        bed, out = os.path.join(d, "j.bed"), os.path.join(d, "o.txt")
+        write_junction_bed(bed, rows(t))
+        sa.extract_pair_seqs([bed, os.path.join(d, "genome.fa"), out], 100, mane)
+        df = pd.read_csv(out, sep="\t")
+        df["motif"] = df.donor + "-" + df.acceptor
+        return df, out
+
+    def test_minus_mane_junction_with_unknown_xs_gets_transcript_motif(self):
+        df, _ = self.classify(lambda t: [(*t["minus"][:3], 150, ".")])
+        r = df.iloc[0]
+        self.assertEqual((r.strand, r.motif, r.orientation, r.xs_strand), ("-", "GG-AG", "mane", "."))
+
+    def test_mane_strand_wins_over_disagreeing_xs(self):
+        df, _ = self.classify(lambda t: [(*t["plus"][:3], 150, "-")])
+        r = df.iloc[0]
+        self.assertEqual((r.strand, r.motif, r.orientation, r.xs_strand), ("+", "GG-AG", "mane", "-"))
+
+    def test_mixed_xs_states_one_row_summed(self):
+        df, _ = self.classify(lambda t: [(*t["minus"][:3], 40, "+"), (*t["minus"][:3], 40, "-"),
+                                         (*t["minus"][:3], 40, ".")])
+        self.assertEqual(len(df), 1)
+        r = df.iloc[0]
+        self.assertEqual((r["count"], r.strand, r.motif, r.orientation, r.xs_strand, r.xs_strands),
+                         (120, "-", "GG-AG", "mane", ".", "+,-,."))
+
+    def test_non_mane_junction_uses_xs_or_stays_unknown(self):
+        df, _ = self.classify(lambda t: [("chrT", 100, 150, 150, "+"), ("chrT", 300, 350, 150, ".")])
+        self.assertEqual(list(df.orientation), ["xs", "unknown"])
+        self.assertEqual(list(df.strand), ["+", "."])
+        self.assertEqual(df.iloc[1].motif, ".-.")
+
+    def test_ref_and_no_ref_orientation_consistent(self):
+        """Same MANE junctions with XS (ref-like) or without (no-ref-like)."""
+        ref, _ = self.classify(lambda t: [(*t["plus"][:3], 150, "+"), (*t["minus"][:3], 150, "-")])
+        nor, _ = self.classify(lambda t: [(*t["plus"][:3], 150, "."), (*t["minus"][:3], 150, ".")])
+        cols = ["strand", "motif", "orientation", "count"]
+        self.assertEqual(ref[cols].values.tolist(), nor[cols].values.tolist())
+
+    def test_motif_frequencies_count_mane_junctions_without_xs_once(self):
+        _, out = self.classify(lambda t: [(*t["plus"][:3], 60, "+"), (*t["plus"][:3], 60, "."),
+                                          (*t["minus"][:3], 150, "."), ("chrT", 300, 350, 500, ".")])
+        res = sa.data_processing(out)
+        self.assertEqual(res[["donor-acceptor", "count"]].values.tolist(), [["GG-AG", 270]])
 
 
 class TestMANEValidation(unittest.TestCase):

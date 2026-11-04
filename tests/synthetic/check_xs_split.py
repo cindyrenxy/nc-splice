@@ -47,8 +47,9 @@ def main():
           f"{len(split)} split")
 
     seqs = os.path.join(d, "filtered_splice_pair_seqs.txt")
+    mane_sites = "results/synthetic/mane/splice_sites.mane.csv"
     sa.extract_pair_seqs([os.path.join(d, "filtered.out.junctions.bed"),
-                          "tests/synthetic/data/genome.fa", seqs], THRESHOLD)
+                          "tests/synthetic/data/genome.fa", seqs], THRESHOLD, sa.mane_strands(mane_sites))
     obs = mv.observed_junction_table(seqs)
     got = {(r.chrom, r.start, r.end): r for r in obs.itertuples()}
     want = {k for k, j in J.items() if j["total_support"] >= THRESHOLD}
@@ -56,9 +57,16 @@ def main():
           set(got) == want, f"missing {want - set(got)}, extra {set(got) - want}")
     check("one row per structural junction with summed count",
           all(r.count == J[k]["total_support"] for k, r in got.items()))
+    oriented = pd.read_csv(seqs, sep="\t")
+    mane_rows = oriented[oriented.orientation == "mane"]
+    check("split MANE junctions oriented by MANE strand with the designed motif",
+          len(mane_rows) == sum(1 for k, j in J.items() if k in got and j["annotated"] and j["mane_transcript"])
+          and all(f"{r.donor}-{r.acceptor}" == J[(r.chrom, int(r.attribute.split('junction_start "')[1].split('"')[0]),
+                                                   int(r.attribute.split('junction_end "')[1].split('"')[0]))]["motif"]
+                  for r in mane_rows.itertuples()), f"{mane_rows}")
 
     os.makedirs(os.path.join(sys.argv[1], "fig"), exist_ok=True)
-    mv.process_splice_junction_data(d, "results/synthetic/mane/splice_sites.mane.csv",
+    mv.process_splice_junction_data(d, mane_sites,
                                     os.path.join(sys.argv[1], "fig"))
     rows = pd.read_csv(os.path.join(d, "conserved_non_canonical.csv"), sep="\t")
     cons = {(r.chrom, r.start, r.end) for r in rows.itertuples()}

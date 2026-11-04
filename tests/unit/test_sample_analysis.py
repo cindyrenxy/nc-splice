@@ -3,7 +3,7 @@ import os
 import time
 import unittest
 
-from _fixtures import strand_fixture, tmpdir, write_junction_bed
+from _fixtures import mane_sites, strand_fixture, tmpdir, write_junction_bed
 
 import sample_analysis as sa
 
@@ -129,6 +129,19 @@ class TestCache(unittest.TestCase):
         self.assertEqual(open(seqs).readline(), sa.SEQS_HEADER)
 
 
+    def test_regenerates_when_mane_sites_newer(self):
+        d = tmpdir()
+        dirs = make_four_modes(d, lambda t: [(*t["plus"][:3], 150, ".")])
+        g, sites = os.path.join(d, "genome.fa"), mane_sites(d)
+        seqs = os.path.join(dirs["rd"], "filtered_splice_pair_seqs.txt")
+        sa.read_analysis_result(dirs["rd"], dirs["re"], g, 100, sites)
+        m1 = os.path.getmtime(seqs)
+        time.sleep(1.1)
+        os.utime(sites)
+        sa.read_analysis_result(dirs["rd"], dirs["re"], g, 100, sites)
+        self.assertGreater(os.path.getmtime(seqs), m1)
+
+
 class TestEmpty(unittest.TestCase):
     def test_main_with_no_junctions_writes_all_figures(self):
         import sys
@@ -140,6 +153,7 @@ class TestEmpty(unittest.TestCase):
                         "--no-ref-default-dir", dirs["nd"], "--no-ref-em-dir", dirs["ne"],
                         "--genome", os.path.join(d, "genome.fa"),
                         "--mane-analysis", os.path.join(d, "mane.csv"),
+                        "--mane-sites", mane_sites(d),
                         "--figures", os.path.join(d, "fig")]
             sa.main()
         finally:

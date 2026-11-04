@@ -76,6 +76,16 @@ def orientation_candidates(j):
     return (j["motif"], other) if j["strand"] == "+" else (other, j["motif"])
 
 
+def expected_orientation(j, mode):
+    """(orientation, reported motif, xs_strand) sample_analysis.py must write."""
+    xs = model_tiecov_strand(j, mode)
+    if j["annotated"] and j["mane_transcript"]:
+        return "mane", j["motif"], xs
+    if xs != ".":
+        return "xs", j["motif"], xs
+    return "unknown", ".-.", xs
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--expected", default="tests/synthetic/data/expected.json")
@@ -141,12 +151,13 @@ def main():
     for mode in MODES:
         for style in STYLES:
             seqs = read_tsv(os.path.join(R, f"junctions/{mode}/{style}/filtered_splice_pair_seqs.txt"))
-            got, cand = {}, {}
+            got, cand, orient, xs = {}, {}, {}, {}
             for r in seqs:
                 a = dict(re.findall(r'(\w+) "([^"]+)"', r["attribute"]))
                 k = (r["chrom"], int(a["junction_start"]), int(a["junction_end"]))
                 got[k] = (f'{r["donor"]}-{r["acceptor"]}', int(r["count"]))
                 cand[k] = (r["motif_if_plus"], r["motif_if_minus"])
+                orient[k], xs[k] = r["orientation"], r["xs_strand"]
             want = {(j["chrom"], j["start0"], j["end"]): j for j in J if j["expected_in_seqs"]}
             ck.check("truth", f"{mode}/{style}: only junctions with >= 100 reads kept",
                      set(got) == set(want), f"missing {set(want) - set(got)}, extra {set(got) - set(want)}")
@@ -154,16 +165,27 @@ def main():
                    and got[k][1] != want[k]["total_support"]}
             ck.check("truth", f"{mode}/{style}: one row per structural junction, summed support",
                      not bad and len(seqs) == len(got), f"{bad}")
-            bad = {want[k]["label"]: got[k][0] for k in want if k in got
-                   and want[k]["strand"] == model_tiecov_strand(want[k], mode)
-                   and got[k][0] != want[k]["motif"]}
-            ck.check("truth", f"{mode}/{style}: dinucleotides correct where strand is known", not bad, f"{bad}")
-            bad = {want[k]["label"]: got[k][0] for k in want if k in got
-                   and model_tiecov_strand(want[k], mode) == "." and got[k][0] != ".-."}
-            ck.check("truth", f"{mode}/{style}: unknown-strand junctions get no single motif", not bad, f"{bad}")
+            bad = {want[k]["label"]: (orient[k], got[k][0], xs[k]) for k in want if k in got
+                   and (orient[k], got[k][0], xs[k]) != expected_orientation(want[k], mode)}
+            ck.check("truth", f"{mode}/{style}: MANE junctions oriented by MANE strand, others by XS "
+                     f"or 'unknown' (no motif)", not bad, f"{bad}")
             bad = {want[k]["label"]: cand[k] for k in want if k in cand
                    and cand[k] != orientation_candidates(want[k])}
             ck.check("truth", f"{mode}/{style}: both orientation motif candidates correct", not bad, f"{bad}")
+
+    print("== Motif frequencies (sample_analysis: filtered_splice_pair_analysis.csv)")
+    for mode in MODES:
+        for style in STYLES:
+            rows = read_tsv(os.path.join(R, f"junctions/{mode}/{style}/filtered_splice_pair_analysis.csv"))
+            got = {r["donor-acceptor"]: int(float(r["count"])) for r in rows}
+            want = {}
+            for j in J:
+                o, motif, _ = expected_orientation(j, mode)
+                if j["expected_in_seqs"] and o != "unknown":
+                    want[motif] = want.get(motif, 0) + j["total_support"]
+            ck.check("truth", f"{mode}/{style}: read-weighted motif counts == design "
+                     f"(each oriented junction once; unknown orientation excluded)", got == want,
+                     f"got {got}, expected {want}")
 
     print("== MANE validation (mane_validated_junction: structural match on chrom/start/end)")
     for mode in MODES:
@@ -196,7 +218,9 @@ def main():
             nc = [j for j in J if j["expected_conserved_correct"]]
             legacy_nc = [j for j in nc if j["strand"] == "+" and model_tiecov_strand(j, mode) == "+"]
             n_nc_mane = sum(m["motif"] not in CANONICAL for m in exp["mane_introns"])
+            n_unknown = sum(expected_orientation(j, mode)[0] == "unknown" for j in seqs)
             want = {
+                ("analysis_set", "all", "junctions_motif_orientation_unknown"): (n_unknown, len(seqs)),
                 ("analysis_set", "all", "junctions_without_xs_consensus"): (len(unk), len(seqs)),
                 ("analysis_set", "all", "read_support_without_xs_consensus"):
                     (sum(j["total_support"] for j in unk), sum(j["total_support"] for j in seqs)),
