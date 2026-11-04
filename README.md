@@ -19,6 +19,24 @@ One Snakemake workflow (`workflow/Snakefile`) runs every stage, from public raw 
 Targets for running the stages separately (e.g. on different EC2 instances):
 `snakemake download`, `snakemake indexes`, `snakemake` (everything).
 
+### Alignment modes
+
+`alignment_modes` (config; default `["ref", "no_ref"]`) selects the HISAT2 branches. Each mode
+is analysed on its own: the downstream rules and scripts read only that mode's junction BEDs plus
+the shared MANE tables, genome and BLAST databases, and receive the mode only as a figure label.
+A deselected mode has no rules at all, so none of its jobs or files can be built.
+
+```bash
+# no-ref only: genome-only HISAT2 index, no ref index (~200 GB RAM) and no ref alignment
+snakemake --configfile config/config.yaml --config 'alignment_modes=[no_ref]' --cores 16
+```
+
+Put targets before `--config` (it takes every following word as a key=value pair) and always pass
+`--configfile` with `--config`. Outputs keep their names and paths; adding `ref` later in the
+same `run_name` only adds ref jobs. `strand_audit.tsv` is written per mode
+(`results/{run}/junctions/{mode}/strand_audit.tsv`; rows `{mode}_default`, `{mode}_em`).
+Every figure is single-mode; there are no cross-mode plots.
+
 Biological parameters live in `config/config.yaml` under
 `# --- Biological parameters (do NOT change silently) ---` and must not be changed
 without discussion (see `CLAUDE.md`).
@@ -67,7 +85,8 @@ Outputs go to `results/{run_name}/`, `figures/{run_name}/`, `logs/{run_name}/` (
 `logs/{run_name}/benchmarks/`). Shared, annotation-independent data: `data/refs/`,
 `data/indexes/hisat2_no_ref/`, `data/blast_db/`.
 
-`run_pipeline.sh` is a linear (non-Snakemake) alternative that produces the same results;
+`run_pipeline.sh` is a linear (non-Snakemake) alternative that produces the same results for
+both alignment modes (it has no alignment-mode selection; use Snakemake for one mode);
 `prepare_data.sh` is superseded by `snakemake download` (no MD5 verification).
 
 ## Tests

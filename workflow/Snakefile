@@ -7,6 +7,9 @@ Run from the project root:
 To run with a different annotation version (e.g. v42):
     snakemake -s workflow/Snakefile --configfile config/config.v42.yaml --cores 8 --use-conda
 
+To run one alignment mode only (e.g. genome-only HISAT2 index, no ref index):
+    snakemake --configfile config/config.yaml --config 'alignment_modes=[no_ref]' --cores 8
+
 To preview the full DAG without executing:
     snakemake -s workflow/Snakefile --dry-run
 
@@ -21,6 +24,9 @@ import os
 # keys (manifest, download URLs) would leak into synthetic or v42 runs.
 if not config:
     configfile: "config/config.yaml"
+if "run_name" not in config:   # e.g. only --config overrides were given
+    raise ValueError("incomplete config: pass --configfile (e.g. --configfile config/config.yaml) "
+                     "together with --config overrides")
 
 # ── Derived constants ──────────────────────────────────────────────────────────
 # The Snakefile lives in workflow/; scripts live in scripts/ one level up.
@@ -57,9 +63,16 @@ SHELL_DIR = os.path.join(BASEDIR, "shell")
 # ref    = HISAT2 index built with the annotation (--ss/--exon), ~200 GB RAM
 # no_ref = genome-only HISAT2 index
 # Every mode is analysed independently; the mode only selects inputs and output
-# names, never the analysis.
+# names, never the analysis. Default: both (the original workflow).
 ALL_MODES = ["ref", "no_ref"]
-ALIGNMENT_MODES = ALL_MODES
+ALIGNMENT_MODES = list(config.get("alignment_modes", ALL_MODES))
+if not ALIGNMENT_MODES or len(set(ALIGNMENT_MODES)) != len(ALIGNMENT_MODES) \
+        or not set(ALIGNMENT_MODES) <= set(ALL_MODES):
+    raise ValueError(f"alignment_modes must be a non-empty subset of {ALL_MODES}, got {ALIGNMENT_MODES}")
+# run_name is one path component; output names never depend on its content.
+import re
+if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", str(RUN)):
+    raise ValueError(f"run_name must match [A-Za-z0-9][A-Za-z0-9._-]*, got {RUN!r}")
 
 STYLES    = ["default", "edge_matching"]               # TieBrush without / with -E
 STYLE_TAG = {"default": "default", "edge_matching": "em"}
@@ -69,7 +82,7 @@ CONS_DIR    = {"ref": "em", "no_ref": "em_no_ref"}
 CONS_MODE   = {v: k for k, v in CONS_DIR.items()}
 
 wildcard_constraints:
-    mode   = "|".join(ALIGNMENT_MODES),
+    mode   = "|".join(ALIGNMENT_MODES),    # a deselected mode cannot be built at all
     style  = "|".join(STYLES),
     suffix = "|".join(CONS_DIR[m] for m in ALIGNMENT_MODES),
 
@@ -542,8 +555,8 @@ rule extract_junctions:
 
 # ── per-mode downstream analysis ───────────────────────────────────────────────
 # Each alignment mode is analysed on its own: these rules read only that mode's
-# junction BEDs (plus the shared MANE tables, genome and BLAST databases) and never
-# needs another mode's outputs. The mode is passed to the
+# junction BEDs (plus the shared MANE tables, genome and BLAST databases), so a run
+# with alignment_modes: [no_ref] never needs ref outputs. The mode is passed to the
 # scripts as a figure label only. Rules that write figures are generated per mode
 # (and per style) because the existing figure names carry no suffix for ref.
 for _mode in ALIGNMENT_MODES:

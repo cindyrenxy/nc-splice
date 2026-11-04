@@ -4,6 +4,11 @@ annotation_gtf: "data/refs/gencode.v37.annotation.gtf"
 annotation_url: "https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_human/release_37/gencode.v37.annotation.gtf.gz"
 annotation_md5: "362a1ae2b59bf8a1fcbebb6d626b3a70"
 
+# --- Alignment modes (HISAT2 index type; each mode is analysed independently) ---
+# ref = annotation-guided index (--ss/--exon, ~200 GB RAM); no_ref = genome-only index.
+# One mode only, without editing this file: --config 'alignment_modes=[no_ref]'
+alignment_modes: ["ref", "no_ref"]
+
 # --- Samples (confirmed 17; do NOT add or remove without discussion) ---
 samples: [23, 25, 28, 30, 31, 33, 34, 35, 36, 37, 40, 42, 44, 57, 60, 66, 78]
 sample_prefix: "ERR1880"

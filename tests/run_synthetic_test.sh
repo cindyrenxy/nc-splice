@@ -218,6 +218,55 @@ else
         && ok "corrupted remote: MD5 mismatch, job failed, no FASTQ left behind" || bad "corruption handling"
 fi
 
+step "11. No-ref-only run (alignment_modes=[no_ref]) in a separate run_name"
+# Exactly the command-line override used for the real no-ref analysis. Separate
+# run_name, index and BLAST DB dirs: nothing from the dual-mode run is reused.
+NR=(snakemake --configfile "$CFG" --cores 4 --config run_name=synthetic_noref "alignment_modes=[no_ref]"
+    no_ref_index_dir=results/synthetic_noref/indexes/hisat2_no_ref blast_db_dir=results/synthetic_noref/blast_db)
+"${NR[@]}" -n > /tmp/ncs_nr_dry.log 2>&1 || true
+jobs_of() { awk -v r="$1" '$1==r {print $2; exit}' "$2"; }
+if grep -qE "^total +21$" /tmp/ncs_nr_dry.log && [[ -z "$(jobs_of build_index_ref /tmp/ncs_nr_dry.log)" ]] \
+        && [[ "$(jobs_of align /tmp/ncs_nr_dry.log)" == "2" ]] \
+        && ! grep -qE "^(sample_analysis_ref_|mane_non_canonical_ref|mane_validated_ref|plot_conservation_ref)" /tmp/ncs_nr_dry.log \
+        && ! grep -qE "alignment/ref|junctions/ref/|conservation/em/|hisat2_index_ref" /tmp/ncs_nr_dry.log; then
+    ok "no-ref DAG: 21 jobs, no build_index_ref, align 2 (no_ref only), no ref rule or path"
+else bad "no-ref DAG"; sed -n '/^Job stats/,/^total/p' /tmp/ncs_nr_dry.log; fi
+if "${NR[@]}" > /tmp/ncs_nr_run.log 2>&1; then ok "no-ref-only run completed"; else bad "no-ref-only run"; tail -30 /tmp/ncs_nr_run.log; fi
+if python tests/synthetic/check_outputs.py --modes no_ref --results results/synthetic_noref \
+        --figures figures/synthetic_noref --logs logs/synthetic_noref > /tmp/ncs_nr_check.log 2>&1; then
+    ok "check_outputs --modes no_ref: $(tail -1 /tmp/ncs_nr_check.log)"; else bad "check_outputs no_ref"; cat /tmp/ncs_nr_check.log; fi
+if python tests/check_real_run.py --run synthetic_noref --mode no_ref --other-mode-absent > /tmp/ncs_nr_real.log 2>&1; then
+    ok "check_real_run.py (real-data invariants) on the no-ref run"; else bad "check_real_run.py"; cat /tmp/ncs_nr_real.log; fi
+# No-ref outputs must not depend on whether ref ran: compare with the dual-mode run.
+nr_fp() { (cd "results/$1" && find mane junctions/no_ref conservation/em_no_ref -type f \
+            \( -name '*.bed' -o -name '*.csv' -o -name '*.txt' -o -name '*.tsv' -o -name '*.fa' -o -name '*.gtf' \) \
+            -not -name '*detailed_alignment.txt' -print0 | sort -z | xargs -0 md5sum); }
+cmp -s <(nr_fp synthetic) <(nr_fp synthetic_noref) && [[ $(nr_fp synthetic | wc -l) -ge 20 ]] \
+    && ok "no-ref tables/BEDs/BLAST byte-identical to the dual-mode run ($(nr_fp synthetic | wc -l) files)" \
+    || { bad "no-ref outputs differ from dual-mode run"; diff <(nr_fp synthetic) <(nr_fp synthetic_noref) || true; }
+same_png=1
+for f in filtered_sample_heatmap_default filtered_sample_heatmap_em filtered_sample_analysis_default \
+         filtered_sample_analysis_em non_canonical_distribution conserved_non_canonical_distribution chimp_eval mouse_eval; do
+    cmp -s "figures/synthetic/${f}_no_ref.png" "figures/synthetic_noref/${f}_no_ref.png" || same_png=0
+done
+[[ $same_png == 1 ]] && ok "no-ref figures byte-identical to the dual-mode run" || bad "no-ref figures differ"
+same_bam=1
+for s in SYN01 SYN02; do
+    cmp -s <(samtools view "results/synthetic/alignment/no_ref_sorted/$s.sorted.bam") \
+           <(samtools view "results/synthetic_noref/alignment/no_ref_sorted/$s.sorted.bam") || same_bam=0
+done
+[[ $same_bam == 1 ]] && ok "no-ref BAM records identical to the dual-mode run" || bad "no-ref BAMs differ"
+# Adding ref later (default alignment_modes, same run_name) must only add ref jobs.
+NR_BOTH=(snakemake --configfile "$CFG" --cores 4 --config run_name=synthetic_noref
+         no_ref_index_dir=results/synthetic_noref/indexes/hisat2_no_ref blast_db_dir=results/synthetic_noref/blast_db)
+"${NR_BOTH[@]}" -n > /tmp/ncs_nr_add.log 2>&1 || true
+if [[ "$(jobs_of build_index_ref /tmp/ncs_nr_add.log)" == "1" ]] && ! grep -qE "^[a-z_]*no_ref[a-z_]* " /tmp/ncs_nr_add.log \
+        && ! grep -qE "^(build_index_no_ref|build_blast_db|prepare_mane|mane_analysis) " /tmp/ncs_nr_add.log \
+        && [[ "$(jobs_of align /tmp/ncs_nr_add.log)" == "2" && "$(jobs_of sort_bam /tmp/ncs_nr_add.log)" == "2" ]] \
+        && [[ "$(jobs_of extract_junctions /tmp/ncs_nr_add.log)" == "2" ]]; then
+    ok "adding ref later plans only ref jobs (no_ref outputs, MANE, indexes, BLAST DBs reused)"
+else bad "adding ref re-plans no_ref/shared jobs"; sed -n '/^Job stats/,/^total/p' /tmp/ncs_nr_add.log; fi
+
 echo
 echo "=== SUMMARY: ${pass} passed, ${fail} failed (work dir: ${WORK}) ==="
 [[ $fail -eq 0 ]]

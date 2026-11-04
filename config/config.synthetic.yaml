@@ -7,6 +7,11 @@
 run_name: "synthetic"
 annotation_gtf: "tests/synthetic/data/annotation.gtf"
 
+# --- Alignment modes (HISAT2 index type; each mode is analysed independently) ---
+# ref = annotation-guided index (--ss/--exon, ~200 GB RAM); no_ref = genome-only index.
+# One mode only, without editing this file: --config 'alignment_modes=[no_ref]'
+alignment_modes: ["ref", "no_ref"]
+
 # --- Samples (2 synthetic samples: SYN01, SYN02) ---
 samples: [1, 2]
 sample_prefix: "SYN0"

@@ -33,6 +33,7 @@ These decisions were locked during planning. Do not revisit during implementatio
 | Data preparation | **Snakemake `download` stage** (2026-11-03, owner request; supersedes `prepare_data.sh`) | `download_fastq` / `verify_fastq_md5` from `config/samples.tsv`, `download_{genome,annotation,chimp,mouse}` with MD5; separate `indexes` target for the high-memory build |
 | Container | **Single Docker image** (2026-11-03, owner request) | `Dockerfile`: pinned env lock per arch + static TieBrush 0.0.7; software only, data bind-mounted |
 | Tests | **`tests/` unit + synthetic integration** (2026-11-03, owner request) | stdlib `unittest`; `tests/run_synthetic_test.sh` |
+| Alignment-mode selection | **`alignment_modes` config key** (2026-11-04, owner request; default `["ref", "no_ref"]`) | Downstream analysis is per mode and input-driven; mode is a figure label only; `--config 'alignment_modes=[no_ref]'` builds no ref index/alignment. Snakemake only (`run_pipeline.sh` runs both) |
 | Reuse ref BAMs across annotation runs | **Optional `reuse_ref_bams_from` flag, deferred to Phase 2** | Saves realignment time when running v42 after v37 |
 
 ---
@@ -141,6 +142,9 @@ No scripts change. v37 outputs are untouched.
 # --- Run identity (change these to run a different annotation version) ---
 run_name: "v37"
 annotation_gtf: "data/refs/gencode.v37.annotation.gtf"
+
+# --- Alignment modes (each analysed independently; default both) ---
+alignment_modes: ["ref", "no_ref"]
 
 # --- Samples (confirmed 17; do NOT add or remove without discussion) ---
 samples: [23, 25, 28, 30, 31, 33, 34, 35, 36, 37, 40, 42, 44, 57, 60, 66, 78]
