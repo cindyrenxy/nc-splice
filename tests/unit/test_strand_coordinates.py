@@ -81,24 +81,43 @@ class TestJunctionClassification(unittest.TestCase):
 
 
 class TestMANEValidation(unittest.TestCase):
-    def test_current_plus_strand_validated(self):
+    def test_plus_strand_validated(self):
         d = tmpdir(); t = strand_fixture(d)
         got = run_validation(d, [(*t["plus"][:3], 150, "+"), (*t["minus"][:3], 150, "-")])
         self.assertIn(t["plus"][:3], got)
 
-    def test_current_minus_strand_dropped(self):
-        """mane_validated_junction.py:41-46 uses start=acceptor_end, end=donor_start
-        for '-' strand, which is 2 bp inside the intron on both sides, so a
-        minus-strand MANE junction never matches the RNA-seq junction."""
-        d = tmpdir(); t = strand_fixture(d)
-        got = run_validation(d, [(*t["plus"][:3], 150, "+"), (*t["minus"][:3], 150, "-")])
-        self.assertNotIn(t["minus"][:3], got)
-
-    @unittest.expectedFailure
-    def test_correct_minus_strand_validated(self):
+    def test_minus_strand_validated(self):
+        """Regression for S.1: mane_validated_junction.py used start=acceptor_end,
+        end=donor_start for '-' strand (2 bp inside the intron on both sides), so a
+        minus-strand MANE junction never matched the RNA-seq junction."""
         d = tmpdir(); t = strand_fixture(d)
         got = run_validation(d, [(*t["plus"][:3], 150, "+"), (*t["minus"][:3], 150, "-")])
         self.assertIn(t["minus"][:3], got)
+
+    def test_mane_intron_bounds_equal_tiecov_convention_both_strands(self):
+        """MANE intron bounds must equal the ground-truth [intron_start0, intron_end)
+        on both strands, i.e. exactly the TieCov junction-BED coordinates."""
+        import pandas as pd
+        d = tmpdir(); t = strand_fixture(d)
+        run_validation(d, [])
+        sites = pd.read_csv(os.path.join(d, "sites.csv"), sep="\t")
+        got = {(r.chrom, int(r.start), int(r.end), r.strand)
+               for r in mv.mane_intron_table(os.path.join(d, "sites.csv")).itertuples()}
+        self.assertEqual(got, {t["plus"], t["minus"]})
+        self.assertEqual(len(sites), 2)
+
+    def test_mane_intron_bounds_do_not_depend_on_strand_label(self):
+        d = tmpdir(); t = strand_fixture(d)
+        run_validation(d, [])
+        p = os.path.join(d, "sites.csv")
+        want = [(r.start, r.end) for r in mv.mane_intron_table(p).itertuples()]
+        rows = open(p).read().splitlines()
+        flipped = [rows[0]] + [r.replace("\t+\t", "\tX\t").replace("\t-\t", "\t+\t")
+                                .replace("\tX\t", "\t-\t") for r in rows[1:]]
+        open(p, "w").write("\n".join(flipped) + "\n")
+        got = [(r.start, r.end) for r in mv.mane_intron_table(p).itertuples()]
+        self.assertEqual(sorted(mv.mane_intron_table(p)["strand"]), ["+", "-"])
+        self.assertEqual(got, want)
 
 
 if __name__ == "__main__":

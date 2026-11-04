@@ -217,7 +217,7 @@ Running with `config.v42.yaml` produces an identical tree under `results/v42/` a
 Pinned by `tests/unit/test_strand_coordinates.py` (current behaviour asserted; correct
 behaviour as `expectedFailure`) and `tests/synthetic/check_outputs.py` `[char]` checks:
 
-1. `mane_validated_junction.py:41-46` — minus-strand MANE coordinates are 2 bp inside the intron, so minus-strand junctions are never validated (all 19 historical conserved junctions are + strand).
+1. ~~Minus-strand MANE coordinates 2 bp inside the intron~~ — FIXED (S.1, owner-approved 2026-11-03). Historical conserved set (19 rows) contains + strand junctions only.
 2. `sample_analysis.py` — TieCov strand `.` (HISAT2 sets no XS for unannotated non-canonical junctions) is treated as minus, so + strand non-canonical junctions get reverse-complemented dinucleotides.
 
 ---

@@ -3,7 +3,6 @@ import logging
 import os
 import sys
 
-import numpy as np
 import pandas as pd
 import seaborn as sns
 import matplotlib.pyplot as plt
@@ -22,14 +21,8 @@ plt.rc('figure', titlesize=16)
 CANONICAL_PAIRS = {"GT-AG", "GC-AG", "AT-AC"}
 
 
-def process_splice_junction_data(em_dir, mane_file, figures):
-    em_file = os.path.join(em_dir, "filtered_splice_pair_seqs.txt")
-
-    em = pd.read_csv(em_file, sep='\t')
-    em["start"] = em["attribute"].str.extract(r'junction_start\s+"(\d+)"').astype(int)
-    em["end"] = em["attribute"].str.extract(r'junction_end\s+"(\d+)"').astype(int)
-    em["donor-acceptor"] = em["donor"] + "-" + em["acceptor"]
-
+def mane_intron_table(mane_file):
+    """MANE introns from splice_sites.mane.csv with TieCov-convention bounds."""
     mane_seq = pd.read_csv(mane_file, sep='\t')
     mane_seq["donor-acceptor"] = mane_seq["donor"] + "-" + mane_seq["acceptor"]
     mane_seq["transcript_id"] = mane_seq["attribute"].str.extract(r'transcript_id\s+"([^"]+)"')
@@ -38,12 +31,26 @@ def process_splice_junction_data(em_dir, mane_file, figures):
     mane_seq["acceptor_start"] = mane_seq["attribute"].str.extract(r'acceptor_start\s+"(\d+)"').astype(int)
     mane_seq["acceptor_end"] = mane_seq["attribute"].str.extract(r'acceptor_end\s+"(\d+)"').astype(int)
 
-    mane_seq["start"] = np.where(
-        mane_seq["strand"] == "+", mane_seq["donor_start"], mane_seq["acceptor_end"]
-    )
-    mane_seq["end"] = np.where(
-        mane_seq["strand"] == "+", mane_seq["acceptor_end"], mane_seq["donor_start"]
-    )
+    # Intron in the TieCov junction-BED convention: [first intron base (0-based),
+    # last intron base + 1). helpers.extract_pair_coordinates stores each splice-site
+    # dinucleotide as a 0-based half-open window; on either strand the intron spans
+    # the outer edges of the two windows, so the bounds are derived without using
+    # the strand label. (Previously '-' used acceptor_end / donor_start, which is
+    # 2 bp inside the intron on both sides and never matched TieCov; see S.1.)
+    mane_seq["start"] = mane_seq[["donor_start", "acceptor_start"]].min(axis=1)
+    mane_seq["end"] = mane_seq[["donor_end", "acceptor_end"]].max(axis=1)
+    return mane_seq
+
+
+def process_splice_junction_data(em_dir, mane_file, figures):
+    em_file = os.path.join(em_dir, "filtered_splice_pair_seqs.txt")
+
+    em = pd.read_csv(em_file, sep='\t')
+    em["start"] = em["attribute"].str.extract(r'junction_start\s+"(\d+)"').astype(int)
+    em["end"] = em["attribute"].str.extract(r'junction_end\s+"(\d+)"').astype(int)
+    em["donor-acceptor"] = em["donor"] + "-" + em["acceptor"]
+
+    mane_seq = mane_intron_table(mane_file)
 
     mane_selected = mane_seq[["chrom", "start", "end", "donor-acceptor", "strand", "transcript_id"]]
     em_selected = em[["chrom", "start", "end", "donor-acceptor", "strand", "count"]]
