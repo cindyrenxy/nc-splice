@@ -31,3 +31,14 @@ tiecov
 
 # Synthetic test data (regenerated deterministically by tests/synthetic/make_synthetic.py)
 tests/synthetic/data/
+
+# Local credentials: never commit (AWS keys, EC2 SSH key pairs, credential files).
+# On EC2 use an IAM instance role instead of access keys.
+aws_secrets/
+.aws/
+*.pem
+*.key
+*.ppk
+credentials
+credentials.*
+.env.*
