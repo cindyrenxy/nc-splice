@@ -734,7 +734,7 @@ Issues found while executing the workflow for the first time (all fixed):
 | [x] N.1 Ignore local credential files (`aws_secrets/`, `.aws/`, `*.pem`, `*.key`, `credentials*`, `.env*`) | No credential file or AKIA/private-key pattern in any commit of the history |
 | [x] N.2 Downstream analysis single-mode and input-driven | CLIs take one junction BED / seqs table / BLAST table and explicit outputs; `--alignment-mode` is a figure label only (replaces the `"no_ref" in path` test, which mislabelled outputs when `run_name` contained `no_ref`); Snakemake downstream rules per mode (and style); `strand_audit.tsv` per mode. Synthetic outputs byte-identical to before, PNGs included; per-mode audits concatenate to the old table |
 | [x] N.3 `alignment_modes` config key (default `["ref", "no_ref"]`) | `--config 'alignment_modes=[no_ref]'` defines no ref rule at all (no ref index, alignment or output); synthetic step 11: no-ref-only run byte-identical to the no-ref part of a dual run; adding ref later plans only ref jobs; `tests/check_real_run.py` for real-data invariants |
-| [ ] N.4 Manual AWS runbook | `docs/aws_no_ref_runbook.md` (S3 data staging, one-sample pilot, full no-ref run, cleanup) |
+| [x] N.4 Manual AWS runbook | `docs/aws_no_ref_runbook.md` (S3 data staging, one-sample pilot, full no-ref run, cleanup) |
 
 ### Phase 3 Tasks (AWS EC2 Validation)
 

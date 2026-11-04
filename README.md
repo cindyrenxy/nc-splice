@@ -35,7 +35,8 @@ Put targets before `--config` (it takes every following word as a key=value pair
 `--configfile` with `--config`. Outputs keep their names and paths; adding `ref` later in the
 same `run_name` only adds ref jobs. `strand_audit.tsv` is written per mode
 (`results/{run}/junctions/{mode}/strand_audit.tsv`; rows `{mode}_default`, `{mode}_em`).
-Every figure is single-mode; there are no cross-mode plots.
+Every figure is single-mode; there are no cross-mode plots. AWS walkthrough for the no-ref
+analysis: [`docs/aws_no_ref_runbook.md`](docs/aws_no_ref_runbook.md).
 
 Biological parameters live in `config/config.yaml` under
 `# --- Biological parameters (do NOT change silently) ---` and must not be changed
