@@ -43,7 +43,7 @@ These decisions were locked during planning. Do not revisit during implementatio
 
 | Parameter | Current value | Location | What it controls |
 |-----------|-------------|----------|-----------------|
-| Minimum junction read support | 100 reads | `scripts/sample_analysis.py:extract_pair_seqs()` | Filters alignment noise |
+| Minimum junction read support | 100 reads (summed over XS records of one structural junction) | `scripts/sample_analysis.py:extract_pair_seqs()` | Filters alignment noise |
 | Flanking window for conservation | 50 bp | `scripts/flank_conserved_junction.py` | Size of BLASTN query sequences |
 | BLASTN e-value threshold | 1e-5 | `shell/conservation.sh` | Sensitivity of conservation calls |
 | Strong conservation threshold | 1e-40 | `scripts/plot_conservation.py` | Interpretation cutoff in figures |
@@ -213,21 +213,25 @@ Running with `config.v42.yaml` produces an identical tree under `results/v42/` a
 
 ---
 
-## Strand Handling (S.1 / S.2 fixed 2026-11-03, owner-approved)
+## Junction Identity and Strand (owner-approved 2026-11-03)
 
-Pinned by `tests/unit/test_strand_coordinates.py`, `tests/unit/test_strand_audit.py` and the
-`[truth]` checks in `tests/synthetic/check_outputs.py`. Do not change without owner approval:
+Pinned by `tests/unit/test_strand_coordinates.py`, `tests/unit/test_sample_analysis.py`,
+`tests/unit/test_strand_audit.py`, `tests/synthetic/check_outputs.py` and
+`tests/synthetic/check_xs_split.py`. Do not change without owner approval:
 
 1. Junction identity is the structural key `(chrom, intron_left, intron_right)`, TieCov BED
    convention; MANE intron bounds are strand-label-independent (S.1).
-2. Strand states `+`, `-`, `.` stay distinct. `.` never receives a single motif; both orientation
-   candidates are kept (`motif_if_plus`, `motif_if_minus`) and `.` records are excluded from
-   strand-specific motif frequencies (S.2).
-3. MANE matches carry `match_type` (`strand_confirmed` / `unknown_strand` / `strand_conflict`).
-   An `unknown_strand` match is a coordinate match, not strand evidence.
+2. Read support is summed over the TieCov XS records (`+`, `-`, `.`) of a structural junction
+   before `min_junction_reads` is applied, within one junction BED (one alignment mode,
+   TieBrush-merged over all samples) (S.9).
+3. MANE matching uses coordinates only; XS strand is never required to agree with MANE. MANE
+   strand (GTF column 7) defines the motif. `xs_agrees_with_mane` is QC only. Coordinates
+   annotated on both strands are not assigned a strand and are excluded from the non-canonical set.
+4. Junctions without an XS consensus get no single motif and are excluded from strand-specific
+   motif frequencies (S.2).
 
-Open (owner decision, S.8): whether and how to infer strand for `.` junctions (e.g. from the
-overlapping MANE gene) so that no-ref non-canonical motifs can be classified.
+Open: S.8 (strand inference for no-XS junctions in motif figures); XS/MANE disagreement among
+coordinate-matched junctions is to be examined after the real-data run.
 
 ---
 

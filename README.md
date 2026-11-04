@@ -86,22 +86,28 @@ The synthetic dataset (`tests/synthetic/make_synthetic.py`, regenerated determin
 below the 100-read threshold, an unannotated junction, and a non-MANE gene). Expected outcomes are
 written to `tests/synthetic/data/expected.json` and checked by `tests/synthetic/check_outputs.py`.
 
-## Strand handling (S.1 / S.2, fixed 2026-11-03)
+## Junction identity, read support and strand (2026-11-03)
 
-- **Coordinates.** Junctions are compared on the structural key `(chrom, intron_left,
-  intron_right)` in the TieCov junction-BED convention `[intron_start0, intron_end)`. MANE
-  intron bounds are derived without the strand label (previously minus-strand MANE introns were
-  2 bp inside the intron and were never validated).
-- **Strand states.** `+`, `-` and `.` are kept distinct. TieCov writes `.` when HISAT2 set no `XS`
-  tag (non-canonical junctions not annotated in the index). `.` records get no single motif:
-  `donor`/`acceptor` are `.` in `filtered_splice_pair_seqs.txt`, and both orientation candidates
-  are written to `motif_if_plus` / `motif_if_minus`. Strand-specific motif frequencies (heatmaps,
-  MANE-type bar plots, non-canonical box plots) exclude `.` records.
-- **MANE matches.** `conserved_non_canonical.csv` lists every coordinate match with a
-  `match_type`: `strand_confirmed` (a record on the MANE strand), `unknown_strand` (only `.`:
-  a coordinate match, **not** evidence of transcription from the MANE strand) or
-  `strand_conflict`. `donor-acceptor` is the MANE annotation motif.
-- **Audit.** `results/{run}/junctions/strand_audit.tsv` quantifies unknown strand per mode
-  (records, unique junctions and read support, each with its own denominator), strand-state
-  collisions, match types, and the before/after change against the pre-fix logic.
-
+- **Identity.** A junction is the structural key `(chrom, intron_left, intron_right)` in the
+  TieCov junction-BED convention `[intron_start0, intron_end)`. MANE intron bounds are derived
+  without the strand label (S.1).
+- **Read support.** TieCov writes one record per `(start, end, XS strand)`. TieBrush keeps primary
+  mapped reads only and merges a read only with reads of the same XS strand, so each read is in
+  exactly one record. `sample_analysis.py` sums the records of a structural junction and applies
+  `min_junction_reads` (100) to the sum. The count is, as before, the TieBrush-merged count over
+  all samples of one alignment mode; nothing is combined across modes.
+- **MANE matching.** A junction matches a MANE intron when the coordinates are equal, whatever its
+  XS strand (`+`, `-`, `.`). `strand` and `donor-acceptor` in `conserved_non_canonical.csv` are the
+  MANE transcript's (GTF column 7). Coordinates shared by several MANE transcripts are reported
+  once (`transcript_id` joined by `,`); coordinates annotated on both strands get
+  `donor-acceptor = ambiguous` and are left out of the non-canonical set.
+- **XS strand (QC only).** XS is set per read by HISAT2 from a canonical motif of any splice in
+  the read, or from an annotated splice site (ref index only); never from read orientation.
+  `xs_strand` is the consensus of the summed records (`.` if none or `+` and `-` both),
+  `xs_strands` lists the states, `xs_agrees_with_mane` compares it with the MANE strand. None of
+  them filters. Junctions without an XS consensus get no single motif (`donor`/`acceptor` `.`;
+  both candidates in `motif_if_plus` / `motif_if_minus`) and are excluded from the strand-specific
+  motif-frequency figures.
+- **QC table.** `results/{run}/junctions/strand_audit.tsv` (per mode, explicit units and
+  denominators): XS-unknown fractions, junctions split across XS states, junctions passing only
+  when summed, coordinate matches, `xs_agrees_with_mane`, and the pre-fix (legacy) comparison.
