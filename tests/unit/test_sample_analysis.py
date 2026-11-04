@@ -16,8 +16,9 @@ class TestThreshold(unittest.TestCase):
     def setUp(self):
         self.d = tmpdir(); t = strand_fixture(self.d)
         self.bed = os.path.join(self.d, "j.bed")
-        c, s, e, _ = t["plus"]
-        write_junction_bed(self.bed, [(c, s, e, 99, "+"), (c, s, e, 100, "+"), (c, s, e, 101, "+")])
+        # three distinct structural junctions (records of one junction would be summed)
+        write_junction_bed(self.bed, [("chrT", 100, 150, 99, "+"), ("chrT", 160, 210, 100, "+"),
+                                      ("chrT", 300, 350, 101, "+")])
         self.out = os.path.join(self.d, "o.txt")
 
     def test_default_threshold_is_inclusive_100(self):
@@ -27,6 +28,43 @@ class TestThreshold(unittest.TestCase):
     def test_threshold_is_configurable(self):
         sa.extract_pair_seqs([self.bed, os.path.join(self.d, "genome.fa"), self.out], 101)
         self.assertEqual(seq_counts(self.out), [101])
+
+
+class TestAggregation(unittest.TestCase):
+    """Read support is summed over TieCov XS records of one structural junction
+    before the threshold (one read belongs to exactly one XS record)."""
+    def run_rows(self, rows, threshold=100):
+        d = tmpdir(); strand_fixture(d)
+        bed, out = os.path.join(d, "j.bed"), os.path.join(d, "o.txt")
+        write_junction_bed(bed, rows)
+        sa.extract_pair_seqs([bed, os.path.join(d, "genome.fa"), out], threshold)
+        import pandas as pd
+        return pd.read_csv(out, sep="\t")
+
+    def test_split_records_below_threshold_pass_when_summed(self):
+        df = self.run_rows([("chrT", 30, 60, 60, "+"), ("chrT", 30, 60, 50, ".")])
+        self.assertEqual(len(df), 1)
+        r = df.iloc[0]
+        self.assertEqual((r["count"], r.strand, r.xs_strands, r.donor + "-" + r.acceptor),
+                         (110, "+", "+,.", "GG-AG"))
+        self.assertIn("JUNC00000001,JUNC00000002", r.attribute)
+
+    def test_summed_support_below_threshold_dropped(self):
+        df = self.run_rows([("chrT", 30, 60, 60, "+"), ("chrT", 30, 60, 39, ".")])
+        self.assertTrue(df.empty)
+
+    def test_all_three_xs_states_summed(self):
+        df = self.run_rows([("chrT", 220, 250, 40, "+"), ("chrT", 220, 250, 40, "-"),
+                            ("chrT", 220, 250, 40, ".")])
+        r = df.iloc[0]
+        # '+' and '-' both present: no XS consensus, no single motif
+        self.assertEqual((r["count"], r.strand, r.xs_strands, r.donor), (120, ".", "+,-,.", "."))
+        self.assertEqual((r.motif_if_plus, r.motif_if_minus), ("CT-CC", "GG-AG"))
+
+    def test_distinct_junctions_not_combined(self):
+        df = self.run_rows([("chrT", 30, 60, 60, "+"), ("chrT", 30, 61, 60, "+"),
+                            ("chrT", 29, 60, 60, ".")])
+        self.assertTrue(df.empty)
 
 
 def make_four_modes(d, rows):

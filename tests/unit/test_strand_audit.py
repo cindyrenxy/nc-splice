@@ -52,12 +52,10 @@ class TestStrandAudit(unittest.TestCase):
 
     def test_strand_state_collision_counted(self):
         got = run_audit(lambda t: [(*t["plus"][:3], 150, "+"), (*t["plus"][:3], 120, ".")])
-        self.assertEqual(got[("analysis_set", "all", "junctions_strand_states_+,.")], (1, 1))
-        self.assertEqual(got[("analysis_set", "all", "junctions_multiple_strand_states")], (1, 1))
+        self.assertEqual(got[("all_records", "all", "junctions_strand_states_+,.")], (1, 1))
+        self.assertEqual(got[("all_records", "all", "junctions_multiple_strand_states")], (1, 1))
         nc = "non_canonical_mane"
         self.assertEqual(got[("analysis_set", nc, "match_strand_confirmed")], (1, 1))
-        self.assertEqual(got[("analysis_set", nc, "coordinate_matches_involving_unknown_strand")], (1, 1))
-        self.assertEqual(got[("analysis_set", nc, "read_support_at_matches_unknown_strand")], (120, 270))
 
 
 if __name__ == "__main__":

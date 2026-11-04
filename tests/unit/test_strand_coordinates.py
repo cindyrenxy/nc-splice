@@ -83,13 +83,14 @@ class TestJunctionClassification(unittest.TestCase):
         self.assertEqual(plus.motif_if_minus, "CT-CC")
         self.assertEqual(minus.motif_if_plus, "CT-CC")
 
-    def test_three_strand_states_preserved(self):
-        df, _ = self._classify(lambda t: [(*t["plus"][:3], 150, "+"), (*t["plus"][:3], 150, "."),
-                                          (*t["minus"][:3], 150, "-")])
-        self.assertEqual(list(df.strand), ["+", ".", "-"])
-        self.assertEqual(list(df.donor + "-" + df.acceptor), ["GG-AG", ".-.", "GG-AG"])
-        self.assertEqual(list(df.motif_if_plus), ["GG-AG", "GG-AG", "CT-CC"])
-        self.assertEqual(list(df.motif_if_minus), ["CT-CC", "CT-CC", "GG-AG"])
+    def test_xs_states_preserved_per_junction(self):
+        df, _ = self._classify(lambda t: [(*t["plus"][:3], 150, "+"), (*t["minus"][:3], 150, "-"),
+                                          ("chrT", 100, 150, 150, ".")])
+        self.assertEqual(list(df.strand), ["+", "-", "."])
+        self.assertEqual(list(df.xs_strands), ["+", "-", "."])
+        self.assertEqual(list(df.donor + "-" + df.acceptor)[:2], ["GG-AG", "GG-AG"])
+        self.assertEqual(list(df.motif_if_plus)[:2], ["GG-AG", "CT-CC"])
+        self.assertEqual(list(df.motif_if_minus)[:2], ["CT-CC", "GG-AG"])
 
     def test_unexpected_strand_value_fails(self):
         with self.assertRaises(ValueError):
@@ -148,9 +149,8 @@ class TestMANEValidation(unittest.TestCase):
         d = tmpdir(); t = strand_fixture(d)
         got = run_validation(d, [(*t["plus"][:3], 150, "+"), (*t["plus"][:3], 120, ".")])
         r = got[t["plus"][:3]]
-        self.assertEqual((r.match_type, r.observed_strands, r.count, r.count_same_strand,
-                          r.count_unknown_strand, r.count_opposite_strand),
-                         ("strand_confirmed", "+,.", 270, 150, 120, 0))
+        # records of one structural junction are summed in sample_analysis
+        self.assertEqual((r.match_type, r.count), ("strand_confirmed", 270))
 
     def test_no_junctions_gives_empty_table(self):
         d = tmpdir(); strand_fixture(d)

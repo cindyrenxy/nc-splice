@@ -23,62 +23,82 @@ plt.rc('ytick', labelsize=14)
 plt.rc('figure', titlesize=16)
 
 
-SEQS_HEADER = "chrom\tstrand\tdonor\tacceptor\tcount\tattribute\tmotif_if_plus\tmotif_if_minus\n"
+SEQS_HEADER = ("chrom\tstrand\tdonor\tacceptor\tcount\tattribute\t"
+               "motif_if_plus\tmotif_if_minus\txs_strands\n")
 STRANDED = ("+", "-")
 UNKNOWN_STRAND = "."
+STRAND_STATES = ("+", "-", ".")
 
 
 def extract_pair_seqs(files, min_junction_reads):
-    """Extract donor/acceptor dinucleotide sequences from a tiecov junction BED,
-    keeping junctions with read support >= min_junction_reads.
+    """Extract donor/acceptor dinucleotides from a TieCov junction BED, one row per
+    structural junction (chrom, intron_left, intron_right).
 
-    Strand states '+', '-' and '.' are kept distinct. For '+'/'-' the donor and
-    acceptor columns hold the strand-specific (sense) dinucleotides. TieCov writes
-    '.' when HISAT2 set no XS tag (non-canonical junctions not annotated in the
-    index); no single motif is assigned to those records: donor/acceptor are '.'
-    (ambiguous) and both orientation candidates are always written in
-    motif_if_plus / motif_if_minus. Previously '.' was treated as minus (S.2)."""
+    Read support: TieCov writes one record per (start, end, XS strand) and counts
+    every primary read record spanning the junction once (TieBrush YC weighting),
+    so a read belongs to exactly one strand record. Records of the same structural
+    junction are therefore summed across XS states ('+', '-', '.') before the
+    min_junction_reads threshold is applied. Counts are never combined across
+    junction BEDs (alignment modes); each BED is TieBrush-merged over all samples,
+    as before.
+
+    strand: XS consensus of the summed records: '+' or '-' if that is the only
+    stranded state present, otherwise '.' (no XS, or '+' and '-' both present).
+    donor/acceptor are the dinucleotides in that orientation, '.' when the strand
+    is '.'. Both orientation candidates are always written (motif_if_plus /
+    motif_if_minus); xs_strands lists the XS states that were summed."""
     coords, ref, output = files
     ref_genome = SeqIO.to_dict(SeqIO.parse(ref, "fasta"))
 
-    with open(coords) as f, open(output, "w") as out_f:
+    junctions = {}  # (chrom, start, end) -> {"ids": [...], "counts": {state: n}}; TieCov order
+    with open(coords) as f:
         next(f)  # skip header
-        out_f.write(SEQS_HEADER)
         for line in f:
             chrom, donor_start, acceptor_end, id_, count, strand = line.strip().split("\t")
-            donor_start, acceptor_end, count = int(donor_start), int(acceptor_end), int(count)
-            if strand not in STRANDED and strand != UNKNOWN_STRAND:
+            if strand not in STRAND_STATES:
                 raise ValueError(f"unexpected strand {strand!r} in {coords}: {line!r}")
+            j = junctions.setdefault((chrom, int(donor_start), int(acceptor_end)),
+                                     {"ids": [], "counts": {}})
+            j["ids"].append(id_)
+            j["counts"][strand] = j["counts"].get(strand, 0) + int(count)
 
-            if count >= min_junction_reads:  # biological threshold (config: min_junction_reads)
-                left = ref_genome[chrom].seq[donor_start:donor_start + 2]
-                right = ref_genome[chrom].seq[acceptor_end - 2:acceptor_end]
-                motif_plus = f"{left}-{right}"
-                motif_minus = f"{right.reverse_complement()}-{left.reverse_complement()}"
-                if strand == '+':
-                    donor_seq, acceptor_seq = left, right
-                elif strand == '-':
-                    donor_seq, acceptor_seq = right.reverse_complement(), left.reverse_complement()
-                else:
-                    donor_seq = acceptor_seq = UNKNOWN_STRAND
+    with open(output, "w") as out_f:
+        out_f.write(SEQS_HEADER)
+        for (chrom, donor_start, acceptor_end), j in junctions.items():
+            count = sum(j["counts"].values())
+            if count < min_junction_reads:  # biological threshold (config: min_junction_reads)
+                continue
+            stranded = [st for st in STRANDED if st in j["counts"]]
+            strand = stranded[0] if len(stranded) == 1 else UNKNOWN_STRAND
+            left = ref_genome[chrom].seq[donor_start:donor_start + 2]
+            right = ref_genome[chrom].seq[acceptor_end - 2:acceptor_end]
+            motif_plus = f"{left}-{right}"
+            motif_minus = f"{right.reverse_complement()}-{left.reverse_complement()}"
+            if strand == '+':
+                donor_seq, acceptor_seq = left, right
+            elif strand == '-':
+                donor_seq, acceptor_seq = right.reverse_complement(), left.reverse_complement()
+            else:
+                donor_seq = acceptor_seq = UNKNOWN_STRAND
+            xs_strands = ",".join(st for st in STRAND_STATES if st in j["counts"])
 
-                attribute = (
-                    f'junction_id "{id_}"; '
-                    f'junction_start "{donor_start}"; '
-                    f'junction_end "{acceptor_end}"'
-                )
-                out_f.write(f"{chrom}\t{strand}\t{donor_seq}\t{acceptor_seq}\t{count}\t{attribute}"
-                            f"\t{motif_plus}\t{motif_minus}\n")
+            attribute = (
+                f'junction_id "{",".join(j["ids"])}"; '
+                f'junction_start "{donor_start}"; '
+                f'junction_end "{acceptor_end}"'
+            )
+            out_f.write(f"{chrom}\t{strand}\t{donor_seq}\t{acceptor_seq}\t{count}\t{attribute}"
+                        f"\t{motif_plus}\t{motif_minus}\t{xs_strands}\n")
 
 
 def data_processing(file):
     df = pd.read_csv(file, sep='\t')
     df["count"] = pd.to_numeric(df["count"], errors='coerce')
-    # Motif frequencies are strand-specific: unknown-strand records have no single
-    # motif and are excluded (reported, and quantified by strand_audit.py).
+    # Motif frequencies are strand-specific: junctions without an XS consensus have
+    # no single motif and are excluded (reported, and quantified by strand_audit.py).
     unknown = ~df["strand"].isin(STRANDED)
     if unknown.any():
-        log.info("%s: excluding %d unknown-strand records (%d reads) from motif frequencies",
+        log.info("%s: excluding %d junctions without XS strand (%d reads) from motif frequencies",
                  file, int(unknown.sum()), int(df.loc[unknown, "count"].sum()))
     df = df[~unknown].copy()
     df["donor-acceptor"] = df["donor"] + "-" + df["acceptor"]
