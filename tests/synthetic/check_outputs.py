@@ -161,18 +161,26 @@ def main():
                    and cand[k] != orientation_candidates(want[k])}
             ck.check("truth", f"{mode}/{style}: both orientation motif candidates correct", not bad, f"{bad}")
 
-    print("== MANE validation (mane_validated_junction)")
+    print("== MANE validation (mane_validated_junction: structural match on chrom/start/end)")
     for mode in MODES:
         rows = read_tsv(os.path.join(R, f"junctions/{mode}/edge_matching/conserved_non_canonical.csv"))
-        got = {(r["chrom"], int(r["start"]), int(r["end"])) for r in rows}
-        cur = {(j["chrom"], j["start0"], j["end"]) for j in J if j["expected_conserved_current_code"]
-               and model_tiecov_strand(j, mode) != "."}
-        correct = {(j["chrom"], j["start0"], j["end"]) for j in J if j["expected_conserved_correct"]}
-        ck.check("char", f"{mode}/em: conserved set == current-code expectation", got == cur,
-                 f"got {got}, expected {cur}")
-        lost = sorted(j["label"] for j in J if (j["chrom"], j["start0"], j["end"]) in correct - got)
-        print(f"        note: biologically expected {len(correct)}, current code reports {len(got)}; "
-              f"not reported: {lost}")
+        got = {(r["chrom"], int(r["start"]), int(r["end"])): r for r in rows}
+        want = {(j["chrom"], j["start0"], j["end"]): j for j in J if j["expected_conserved_correct"]}
+        ck.check("truth", f"{mode}/em: MANE-matched non-canonical set == biological expectation",
+                 set(got) == set(want), f"got {sorted(got)}, expected {sorted(want)}")
+        exp_type = {k: ("strand_confirmed" if model_tiecov_strand(j, mode) == j["strand"] else
+                        "unknown_strand") for k, j in want.items()}
+        bad = {want[k]["label"]: (got[k]["match_type"], exp_type[k]) for k in want if k in got
+               and got[k]["match_type"] != exp_type[k]}
+        ck.check("truth", f"{mode}/em: match_type separates strand-confirmed from unknown-strand",
+                 not bad, f"{bad}")
+        bad = {want[k]["label"]: (got[k]["donor-acceptor"], got[k]["strand"], got[k]["count"])
+               for k in want if k in got
+               and (got[k]["donor-acceptor"], got[k]["strand"], int(got[k]["count"]))
+               != (want[k]["motif"], want[k]["strand"], want[k]["total_support"])}
+        ck.check("truth", f"{mode}/em: annotated motif, MANE strand and read count reported", not bad, f"{bad}")
+        print(f"        note: {mode}/em match types: "
+              f"{sorted((want[k]['label'], got[k]['match_type']) for k in want if k in got)}")
 
     print("== Flanking windows + BLAST (flank_junctions, build_blast_db, conservation_blast)")
     flank = 50

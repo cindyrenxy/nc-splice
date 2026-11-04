@@ -271,8 +271,6 @@ def build(outdir, seed):
             # MANE-validated non-canonical set, biologically correct definition
             expected_conserved_correct=(j["annotated"] and j["mane_transcript"] and nc and passes),
         )
-        # Minus-strand MANE coordinates fixed (S.1): both strands can match.
-        j["expected_conserved_current_code"] = j["expected_conserved_correct"]
 
     mane_introns = [dict(label=j["label"], chrom=j["chrom"], strand=j["strand"],
                          start0=j["start0"], end=j["end"], motif=j["motif"])

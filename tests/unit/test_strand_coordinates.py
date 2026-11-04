@@ -1,11 +1,10 @@
 """Ground truth for strand handling in MANE extraction, junction classification and
-MANE validation.
+MANE validation (S.1 / S.2, fixed 2026-11-03 with owner approval).
 
-Tests named test_current_* pin the CURRENT (historical) behaviour so it cannot change
-silently. Tests marked @expectedFailure encode the biologically correct behaviour;
-they are expected to fail until the project owner approves a fix (see
-DEVELOPMENT_PLAN.md task H.9). If one of them starts passing, unittest reports an
-"unexpected success" and the run fails — forcing a review.
+Coordinates: 0-based half-open [intron_start0, intron_end) = TieCov junction BED.
+Strand states '+', '-' and '.' (TieCov: no HISAT2 XS tag) are kept distinct;
+matching to MANE is structural on (chrom, start, end), and the match type records
+whether the observed strand confirms the MANE strand.
 """
 import os
 import unittest
@@ -22,7 +21,7 @@ import sample_analysis as sa
 
 def run_validation(d, junction_rows):
     """MANE extraction -> sample_analysis seq extraction -> MANE validation.
-    Returns set of (chrom, start, end) reported as MANE-validated non-canonical."""
+    Returns {(chrom, start, end): row} reported as MANE-matched non-canonical."""
     coords = helpers.extract_pair_coordinates(os.path.join(d, "mane.gtf"))
     coords.to_csv(os.path.join(d, "coords.bed"), sep="\t", index=False)
     helpers.extract_pair_seqs([os.path.join(d, "coords.bed"), os.path.join(d, "genome.fa"),
@@ -36,7 +35,7 @@ def run_validation(d, junction_rows):
     mv.process_splice_junction_data(em, os.path.join(d, "sites.csv"), os.path.join(d, "fig"))
     import pandas as pd
     out = pd.read_csv(os.path.join(em, "conserved_non_canonical.csv"), sep="\t")
-    return {(r.chrom, int(r.start), int(r.end)) for r in out.itertuples()}
+    return {(r.chrom, int(r.start), int(r.end)): r for r in out.itertuples()}
 
 
 class TestMANEExtraction(unittest.TestCase):
@@ -116,6 +115,46 @@ class TestMANEValidation(unittest.TestCase):
         d = tmpdir(); t = strand_fixture(d)
         got = run_validation(d, [(*t["plus"][:3], 150, "+"), (*t["minus"][:3], 150, "-")])
         self.assertIn(t["minus"][:3], got)
+
+    def test_both_strands_strand_confirmed(self):
+        d = tmpdir(); t = strand_fixture(d)
+        got = run_validation(d, [(*t["plus"][:3], 150, "+"), (*t["minus"][:3], 150, "-")])
+        self.assertEqual({k: r.match_type for k, r in got.items()},
+                         {t["plus"][:3]: "strand_confirmed", t["minus"][:3]: "strand_confirmed"})
+
+    def test_unknown_strand_matches_by_coordinates_on_both_strands(self):
+        """Regression for S.2: a '.' record used to get the minus-orientation motif, so
+        + strand MANE junctions could not be matched. Matching is now structural and
+        the match is labelled unknown_strand (not strand evidence)."""
+        d = tmpdir(); t = strand_fixture(d)
+        got = run_validation(d, [(*t["plus"][:3], 150, "."), (*t["minus"][:3], 150, ".")])
+        self.assertEqual({k: r.match_type for k, r in got.items()},
+                         {t["plus"][:3]: "unknown_strand", t["minus"][:3]: "unknown_strand"})
+        # motif reported is the MANE annotation motif, never an observed-strand guess
+        self.assertEqual({r._4 for r in got.values()}, {"GG-AG"})  # _4 = "donor-acceptor"
+
+    def test_coordinate_match_independent_of_observed_strand_label(self):
+        d = tmpdir(); t = strand_fixture(d)
+        want = {"+": ("strand_confirmed", "strand_conflict"),
+                "-": ("strand_conflict", "strand_confirmed"),
+                ".": ("unknown_strand", "unknown_strand")}
+        for label, (mt_plus, mt_minus) in want.items():
+            got = run_validation(d, [(*t["plus"][:3], 150, label), (*t["minus"][:3], 150, label)])
+            self.assertEqual(set(got), {t["plus"][:3], t["minus"][:3]}, label)
+            self.assertEqual((got[t["plus"][:3]].match_type, got[t["minus"][:3]].match_type),
+                             (mt_plus, mt_minus), label)
+
+    def test_strand_state_collision_counts(self):
+        d = tmpdir(); t = strand_fixture(d)
+        got = run_validation(d, [(*t["plus"][:3], 150, "+"), (*t["plus"][:3], 120, ".")])
+        r = got[t["plus"][:3]]
+        self.assertEqual((r.match_type, r.observed_strands, r.count, r.count_same_strand,
+                          r.count_unknown_strand, r.count_opposite_strand),
+                         ("strand_confirmed", "+,.", 270, 150, 120, 0))
+
+    def test_no_junctions_gives_empty_table(self):
+        d = tmpdir(); strand_fixture(d)
+        self.assertEqual(run_validation(d, []), {})
 
     def test_mane_intron_bounds_equal_tiecov_convention_both_strands(self):
         """MANE intron bounds must equal the ground-truth [intron_start0, intron_end)
