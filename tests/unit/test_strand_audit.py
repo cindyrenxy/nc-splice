@@ -24,25 +24,23 @@ def run_audit(rows):
 
 
 class TestStrandAudit(unittest.TestCase):
-    def test_unknown_strand_fractions_use_separate_denominators(self):
+    def test_xs_unknown_fractions_use_separate_denominators(self):
         got = run_audit(lambda t: [(*t["plus"][:3], 150, "."), (*t["minus"][:3], 450, "-"),
                                    ("chrT", 100, 150, 50, ".")])  # below threshold
-        self.assertEqual(got[("all_records", "all", "junctions_with_unknown_strand_record")], (2, 3))
-        self.assertEqual(got[("all_records", "all", "read_support_unknown_strand")], (200, 650))
-        self.assertEqual(got[("analysis_set", "all", "junctions_with_unknown_strand_record")], (1, 2))
-        self.assertEqual(got[("analysis_set", "all", "read_support_unknown_strand")], (150, 600))
+        self.assertEqual(got[("all_records", "all", "junctions_with_xs_unknown_record")], (2, 3))
+        self.assertEqual(got[("all_records", "all", "read_support_xs_unknown")], (200, 650))
+        self.assertEqual(got[("analysis_set", "all", "junctions_without_xs_consensus")], (1, 2))
+        self.assertEqual(got[("analysis_set", "all", "read_support_without_xs_consensus")], (150, 600))
 
-    def test_match_types_and_before_after(self):
+    def test_matches_and_before_after(self):
         got = run_audit(lambda t: [(*t["plus"][:3], 150, "."), (*t["minus"][:3], 150, "-")])
         nc = "non_canonical_mane"
         self.assertEqual(got[("analysis_set", nc, "coordinate_matches")], (2, 2))
-        self.assertEqual(got[("analysis_set", nc, "match_strand_confirmed")], (1, 2))
-        self.assertEqual(got[("analysis_set", nc, "match_unknown_strand")], (1, 2))
+        self.assertEqual(got[("analysis_set", nc, "coordinate_matches_xs_agrees_with_mane")], (1, 2))
         self.assertEqual(got[("analysis_set", nc, "coordinate_matches_minus_strand_mane")], (1, 2))
         # pre-fix: minus bounds wrong, '.' read as minus -> neither matched
         self.assertEqual(got[("analysis_set", nc, "legacy_coordinate_matches")], (0, 2))
         self.assertEqual(got[("analysis_set", nc, "change_coordinate_matches")], (2, ""))
-        self.assertEqual(got[("analysis_set", nc, "change_strand_confirmed")], (1, ""))
 
     def test_legacy_plus_strand_match_retained(self):
         got = run_audit(lambda t: [(*t["plus"][:3], 150, "+")])
@@ -50,12 +48,17 @@ class TestStrandAudit(unittest.TestCase):
         self.assertEqual(got[("analysis_set", nc, "legacy_coordinate_matches")], (1, 2))
         self.assertEqual(got[("analysis_set", nc, "legacy_matches_retained_after_fix")], (1, 1))
 
-    def test_strand_state_collision_counted(self):
-        got = run_audit(lambda t: [(*t["plus"][:3], 150, "+"), (*t["plus"][:3], 120, ".")])
-        self.assertEqual(got[("all_records", "all", "junctions_strand_states_+,.")], (1, 1))
-        self.assertEqual(got[("all_records", "all", "junctions_multiple_strand_states")], (1, 1))
+    def test_split_support_counted(self):
+        got = run_audit(lambda t: [(*t["plus"][:3], 60, "+"), (*t["plus"][:3], 50, "."),
+                                   (*t["minus"][:3], 150, "-"), (*t["minus"][:3], 20, ".")])
+        self.assertEqual(got[("all_records", "all", "junctions_split_across_xs_states")], (2, 2))
+        self.assertEqual(got[("all_records", "all", "junctions_passing_threshold")], (2, 2))
+        self.assertEqual(got[("all_records", "all",
+                              "junctions_passing_only_when_xs_states_summed")], (1, 2))
         nc = "non_canonical_mane"
-        self.assertEqual(got[("analysis_set", nc, "match_strand_confirmed")], (1, 1))
+        self.assertEqual(got[("analysis_set", nc, "coordinate_matches")], (2, 2))
+        # legacy (per-record threshold) loses the split + strand junction
+        self.assertEqual(got[("analysis_set", nc, "legacy_coordinate_matches")], (0, 2))
 
 
 if __name__ == "__main__":

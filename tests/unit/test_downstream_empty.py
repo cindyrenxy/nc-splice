@@ -9,8 +9,8 @@ import flank_conserved_junction as fl
 import mane_non_canonical_type_distribution as mnc
 import plot_conservation as pc
 
-HEADER = ("chrom\tstart\tend\tdonor-acceptor\tstrand\ttranscript_id\tmatch_type\tobserved_strands\t"
-          "count\tcount_same_strand\tcount_unknown_strand\tcount_opposite_strand\n")
+HEADER = ("chrom\tstart\tend\tdonor-acceptor\tstrand\ttranscript_id\tcount\t"
+          "xs_strand\txs_strands\txs_agrees_with_mane\n")
 
 
 class TestFlank(unittest.TestCase):
@@ -22,8 +22,8 @@ class TestFlank(unittest.TestCase):
 
     def test_windows_are_plus_minus_flank(self):
         d = tmpdir()
-        open(os.path.join(d, "c.csv"), "w").write(HEADER + "chr1\t1000\t2000\tGA-AG\t+\tT\tstrand_confirmed\t+\t140\t140\t0\t0\n"
-                                                           "chr2\t30\t90\tGA-AG\t+\tT\tunknown_strand\t.\t140\t0\t140\t0\n")
+        open(os.path.join(d, "c.csv"), "w").write(HEADER + "chr1\t1000\t2000\tGA-AG\t+\tT\t140\t+\t+\tTrue\n"
+                                                           "chr2\t30\t90\tGA-AG\t+\tT\t140\t.\t.\tFalse\n")
         fl.flank(os.path.join(d, "c.csv"), os.path.join(d, "j.bed"), 50)
         self.assertEqual(open(os.path.join(d, "j.bed")).read().splitlines(), [
             "chr1\t950\t1050\tjunction1_start", "chr1\t1950\t2050\tjunction1_end",

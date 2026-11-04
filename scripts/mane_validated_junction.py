@@ -3,7 +3,6 @@ import logging
 import os
 import sys
 
-import numpy as np
 import pandas as pd
 import seaborn as sns
 import matplotlib.pyplot as plt
@@ -21,10 +20,9 @@ plt.rc('figure', titlesize=16)
 
 CANONICAL_PAIRS = {"GT-AG", "GC-AG", "AT-AC"}
 JUNCTION_KEY = ["chrom", "start", "end"]   # structural key: (chrom, intron_left, intron_right)
-STRAND_COLUMNS = {"+": "count_plus", "-": "count_minus", ".": "count_unknown"}
+AMBIGUOUS = "ambiguous"   # donor-acceptor of coordinates annotated on both strands
 OUT_COLUMNS = ["chrom", "start", "end", "donor-acceptor", "strand", "transcript_id",
-               "match_type", "observed_strands", "count",
-               "count_same_strand", "count_unknown_strand", "count_opposite_strand"]
+               "count", "xs_strand", "xs_strands", "xs_agrees_with_mane"]
 
 
 def mane_intron_table(mane_file):
@@ -48,66 +46,72 @@ def mane_intron_table(mane_file):
     return mane_seq
 
 
+def mane_junction_table(mane_seq):
+    """One row per structural MANE intron (chrom, start, end), in MANE order.
+
+    strand and donor-acceptor come from the MANE transcript (GTF column 7). The same
+    coordinates in several MANE transcripts on one strand are collapsed
+    (transcript_id joined by ','; the motif is identical). Coordinates annotated on
+    both strands keep both ('+,-') and get donor-acceptor 'ambiguous': no strand is
+    chosen, so the motif orientation is undefined."""
+    rows = []
+    for (chrom, start, end), g in mane_seq.groupby(JUNCTION_KEY, sort=False):
+        strands = sorted(set(g["strand"]))
+        rows.append({
+            "chrom": chrom, "start": start, "end": end,
+            "donor-acceptor": g["donor-acceptor"].iloc[0] if len(strands) == 1 else AMBIGUOUS,
+            "strand": ",".join(strands),
+            "transcript_id": ",".join(g["transcript_id"]),
+        })
+    return pd.DataFrame(rows, columns=JUNCTION_KEY + ["donor-acceptor", "strand", "transcript_id"])
+
+
 def observed_junction_table(seqs_file):
-    """One row per structural junction key from filtered_splice_pair_seqs.txt, with
-    read support split by observed strand state ('+', '-', '.'). Records are those
-    that passed the per-record read threshold in sample_analysis.py."""
-    em = pd.read_csv(seqs_file, sep='\t', dtype={"strand": str})
-    cols = JUNCTION_KEY + list(STRAND_COLUMNS.values()) + ["observed_strands"]
+    """Observed junctions from filtered_splice_pair_seqs.txt: one row per structural
+    junction, read support already summed over XS states and thresholded by
+    sample_analysis.py. xs_strand is the XS consensus ('+', '-' or '.')."""
+    em = pd.read_csv(seqs_file, sep='\t', dtype={"strand": str, "xs_strands": str})
+    cols = JUNCTION_KEY + ["count", "xs_strand", "xs_strands"]
     if em.empty:
-        return pd.DataFrame({c: pd.Series(dtype=object if c in ("chrom", "observed_strands") else int)
+        return pd.DataFrame({c: pd.Series(dtype=int if c in ("start", "end", "count") else object)
                              for c in cols})
     em["start"] = em["attribute"].str.extract(r'junction_start\s+"(\d+)"').astype(int)
     em["end"] = em["attribute"].str.extract(r'junction_end\s+"(\d+)"').astype(int)
-    obs = em.pivot_table(index=JUNCTION_KEY, columns="strand", values="count",
-                         aggfunc="sum", fill_value=0)
-    obs = obs.reindex(columns=list(STRAND_COLUMNS), fill_value=0).rename(columns=STRAND_COLUMNS)
-    obs = obs.astype(int).reset_index()
-    present = obs[list(STRAND_COLUMNS.values())] > 0
-    obs["observed_strands"] = present.apply(
-        lambda r: ",".join(st for st, c in STRAND_COLUMNS.items() if r[c]), axis=1)
-    return obs[cols]
+    em = em.rename(columns={"strand": "xs_strand"})
+    return em[cols]
 
 
-def match_mane(mane_seq, obs):
-    """Coordinate (structural) match of MANE introns to observed junctions.
-
-    match_type:
-      strand_confirmed  a record on the MANE strand exists at these coordinates
-      unknown_strand    only unknown-strand ('.') records (and possibly opposite);
-                        a coordinate match, NOT evidence of transcription from the
-                        MANE strand
-      strand_conflict   only records on the opposite strand
-    donor-acceptor is the MANE (annotation-strand) motif."""
-    mane_selected = mane_seq[JUNCTION_KEY + ["donor-acceptor", "strand", "transcript_id"]]
-    m = mane_selected.merge(obs, on=JUNCTION_KEY, how="inner")
-    plus = m["strand"] == "+"
-    m["count_same_strand"] = np.where(plus, m["count_plus"], m["count_minus"]).astype(int)
-    m["count_opposite_strand"] = np.where(plus, m["count_minus"], m["count_plus"]).astype(int)
-    m["count_unknown_strand"] = m["count_unknown"].astype(int)
-    m["count"] = m["count_same_strand"] + m["count_unknown_strand"] + m["count_opposite_strand"]
-    m["match_type"] = np.select(
-        [m["count_same_strand"] > 0, m["count_unknown_strand"] > 0],
-        ["strand_confirmed", "unknown_strand"], default="strand_conflict")
+def match_mane(mane_junctions, obs):
+    """Structural match: an observed junction matches a MANE intron when
+    (chrom, start, end) are equal, whatever its HISAT2 XS strand ('+', '-', '.').
+    donor-acceptor and strand are the MANE transcript's. xs_agrees_with_mane is QC
+    only (XS consensus equals the MANE strand); it is not a filter."""
+    m = mane_junctions.merge(obs, on=JUNCTION_KEY, how="inner")
+    m["xs_agrees_with_mane"] = m["xs_strand"] == m["strand"]
     return m[OUT_COLUMNS]
 
 
 def process_splice_junction_data(em_dir, mane_file, figures):
     em_file = os.path.join(em_dir, "filtered_splice_pair_seqs.txt")
 
-    mane_seq = mane_intron_table(mane_file)
+    mane_junctions = mane_junction_table(mane_intron_table(mane_file))
     obs = observed_junction_table(em_file)
-    mane_validated = match_mane(mane_seq, obs)
+    mane_validated = match_mane(mane_junctions, obs)
 
+    ambiguous = mane_validated["donor-acceptor"] == AMBIGUOUS
+    if ambiguous.any():
+        log.warning("%d matched MANE introns are annotated on both strands; motif undefined, "
+                    "excluded from the non-canonical set: %s", int(ambiguous.sum()),
+                    mane_validated.loc[ambiguous, JUNCTION_KEY].to_dict("records"))
     conserved_non_canonical = mane_validated[
-        ~mane_validated["donor-acceptor"].isin(CANONICAL_PAIRS)
+        ~ambiguous & ~mane_validated["donor-acceptor"].isin(CANONICAL_PAIRS)
     ]
     out_csv = os.path.join(em_dir, "conserved_non_canonical.csv")
     conserved_non_canonical.to_csv(out_csv, sep='\t', index=False)
     log.info("Wrote %s", out_csv)
     for name, df in [("all MANE", mane_validated), ("non-canonical MANE", conserved_non_canonical)]:
-        log.info("%s coordinate matches: %d (%s)", name, len(df),
-                 ", ".join(f"{k}={v}" for k, v in df["match_type"].value_counts().items()) or "none")
+        log.info("%s coordinate matches: %d (xs_agrees_with_mane: %d)", name, len(df),
+                 int(df["xs_agrees_with_mane"].sum()))
 
     conserved_selected = conserved_non_canonical[["donor-acceptor", "count"]]
     fig, ax = plt.subplots()

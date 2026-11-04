@@ -2,9 +2,9 @@
 MANE validation (S.1 / S.2, fixed 2026-11-03 with owner approval).
 
 Coordinates: 0-based half-open [intron_start0, intron_end) = TieCov junction BED.
-Strand states '+', '-' and '.' (TieCov: no HISAT2 XS tag) are kept distinct;
-matching to MANE is structural on (chrom, start, end), and the match type records
-whether the observed strand confirms the MANE strand.
+Junction identity is structural, (chrom, start, end); read support is summed over
+TieCov XS records ('+', '-', '.') before the threshold. Matching to MANE ignores XS;
+MANE strand (GTF column 7) defines the motif; xs_agrees_with_mane is QC only.
 """
 import os
 import unittest
@@ -117,40 +117,62 @@ class TestMANEValidation(unittest.TestCase):
         got = run_validation(d, [(*t["plus"][:3], 150, "+"), (*t["minus"][:3], 150, "-")])
         self.assertIn(t["minus"][:3], got)
 
-    def test_both_strands_strand_confirmed(self):
+    def test_xs_agreement_is_reported_not_required(self):
         d = tmpdir(); t = strand_fixture(d)
         got = run_validation(d, [(*t["plus"][:3], 150, "+"), (*t["minus"][:3], 150, "-")])
-        self.assertEqual({k: r.match_type for k, r in got.items()},
-                         {t["plus"][:3]: "strand_confirmed", t["minus"][:3]: "strand_confirmed"})
+        self.assertEqual({k: bool(r.xs_agrees_with_mane) for k, r in got.items()},
+                         {t["plus"][:3]: True, t["minus"][:3]: True})
 
-    def test_unknown_strand_matches_by_coordinates_on_both_strands(self):
+    def test_unknown_xs_matches_by_coordinates_on_both_strands(self):
         """Regression for S.2: a '.' record used to get the minus-orientation motif, so
-        + strand MANE junctions could not be matched. Matching is now structural and
-        the match is labelled unknown_strand (not strand evidence)."""
+        + strand MANE junctions could not be matched. Matching is structural; the
+        MANE strand and motif are reported, never an XS-derived guess."""
         d = tmpdir(); t = strand_fixture(d)
         got = run_validation(d, [(*t["plus"][:3], 150, "."), (*t["minus"][:3], 150, ".")])
-        self.assertEqual({k: r.match_type for k, r in got.items()},
-                         {t["plus"][:3]: "unknown_strand", t["minus"][:3]: "unknown_strand"})
-        # motif reported is the MANE annotation motif, never an observed-strand guess
-        self.assertEqual({r._4 for r in got.values()}, {"GG-AG"})  # _4 = "donor-acceptor"
+        self.assertEqual(set(got), {t["plus"][:3], t["minus"][:3]})
+        self.assertEqual({(r.strand, r._4, r.xs_strand, bool(r.xs_agrees_with_mane))
+                          for r in got.values()},                         # _4 = "donor-acceptor"
+                         {("+", "GG-AG", ".", False), ("-", "GG-AG", ".", False)})
 
-    def test_coordinate_match_independent_of_observed_strand_label(self):
+    def test_coordinate_match_independent_of_xs_label(self):
+        """+, - and . records all match the same structural MANE intron."""
         d = tmpdir(); t = strand_fixture(d)
-        want = {"+": ("strand_confirmed", "strand_conflict"),
-                "-": ("strand_conflict", "strand_confirmed"),
-                ".": ("unknown_strand", "unknown_strand")}
-        for label, (mt_plus, mt_minus) in want.items():
+        want = {"+": (True, False), "-": (False, True), ".": (False, False)}
+        for label, (agree_plus, agree_minus) in want.items():
             got = run_validation(d, [(*t["plus"][:3], 150, label), (*t["minus"][:3], 150, label)])
             self.assertEqual(set(got), {t["plus"][:3], t["minus"][:3]}, label)
-            self.assertEqual((got[t["plus"][:3]].match_type, got[t["minus"][:3]].match_type),
-                             (mt_plus, mt_minus), label)
+            self.assertEqual((got[t["plus"][:3]].strand, got[t["minus"][:3]].strand), ("+", "-"))
+            self.assertEqual((bool(got[t["plus"][:3]].xs_agrees_with_mane),
+                              bool(got[t["minus"][:3]].xs_agrees_with_mane)),
+                             (agree_plus, agree_minus), label)
 
-    def test_strand_state_collision_counts(self):
+    def test_split_xs_records_summed_before_threshold(self):
+        """60 (+) + 50 (.) reads: neither record reaches 100, the junction does."""
         d = tmpdir(); t = strand_fixture(d)
-        got = run_validation(d, [(*t["plus"][:3], 150, "+"), (*t["plus"][:3], 120, ".")])
+        got = run_validation(d, [(*t["plus"][:3], 60, "+"), (*t["plus"][:3], 50, "."),
+                                 (*t["minus"][:3], 60, "-"), (*t["minus"][:3], 30, ".")])
+        self.assertEqual(set(got), {t["plus"][:3]})          # minus total 90 < 100
         r = got[t["plus"][:3]]
-        # records of one structural junction are summed in sample_analysis
-        self.assertEqual((r.match_type, r.count), ("strand_confirmed", 270))
+        self.assertEqual((r.count, r.xs_strand, r.xs_strands, bool(r.xs_agrees_with_mane)),
+                         (110, "+", "+,.", True))
+
+    def test_shared_mane_coordinates(self):
+        """Same coordinates in two MANE transcripts: one row, transcripts joined.
+        Same coordinates annotated on both strands: no strand is chosen, the motif is
+        undefined, and the junction is left out of the non-canonical set."""
+        d = tmpdir(); t = strand_fixture(d)
+        with open(os.path.join(d, "mane.gtf"), "a") as fh:
+            for tid, st, s_, e_ in [("TP2", "+", 11, 30), ("TP2", "+", 61, 80),
+                                    ("TM2", "+", 201, 220), ("TM2", "+", 251, 270)]:
+                fh.write(f'chrT\tT\texon\t{s_}\t{e_}\t.\t{st}\t.\tgene_id "G{tid}"; '
+                         f'transcript_id "{tid}"; tag "MANE_Select";\n')
+        got = run_validation(d, [(*t["plus"][:3], 150, "+"), (*t["minus"][:3], 150, ".")])
+        self.assertEqual(set(got), {t["plus"][:3]})
+        self.assertEqual(sorted(got[t["plus"][:3]].transcript_id.split(",")), ["TP", "TP2"])
+        mj = mv.mane_junction_table(mv.mane_intron_table(os.path.join(d, "sites.csv")))
+        amb = mj[(mj.start == t["minus"][1]) & (mj.end == t["minus"][2])].iloc[0]
+        self.assertEqual((amb.strand, amb["donor-acceptor"]), ("+,-", mv.AMBIGUOUS))
+        self.assertEqual(len(mj), 2)
 
     def test_no_junctions_gives_empty_table(self):
         d = tmpdir(); strand_fixture(d)

@@ -150,6 +150,10 @@ def main():
             want = {(j["chrom"], j["start0"], j["end"]): j for j in J if j["expected_in_seqs"]}
             ck.check("truth", f"{mode}/{style}: only junctions with >= 100 reads kept",
                      set(got) == set(want), f"missing {set(want) - set(got)}, extra {set(got) - set(want)}")
+            bad = {want[k]["label"]: got[k][1] for k in want if k in got
+                   and got[k][1] != want[k]["total_support"]}
+            ck.check("truth", f"{mode}/{style}: one row per structural junction, summed support",
+                     not bad and len(seqs) == len(got), f"{bad}")
             bad = {want[k]["label"]: got[k][0] for k in want if k in got
                    and want[k]["strand"] == model_tiecov_strand(want[k], mode)
                    and got[k][0] != want[k]["motif"]}
@@ -168,19 +172,18 @@ def main():
         want = {(j["chrom"], j["start0"], j["end"]): j for j in J if j["expected_conserved_correct"]}
         ck.check("truth", f"{mode}/em: MANE-matched non-canonical set == biological expectation",
                  set(got) == set(want), f"got {sorted(got)}, expected {sorted(want)}")
-        exp_type = {k: ("strand_confirmed" if model_tiecov_strand(j, mode) == j["strand"] else
-                        "unknown_strand") for k, j in want.items()}
-        bad = {want[k]["label"]: (got[k]["match_type"], exp_type[k]) for k in want if k in got
-               and got[k]["match_type"] != exp_type[k]}
-        ck.check("truth", f"{mode}/em: match_type separates strand-confirmed from unknown-strand",
+        exp_agree = {k: model_tiecov_strand(j, mode) == j["strand"] for k, j in want.items()}
+        bad = {want[k]["label"]: (got[k]["xs_agrees_with_mane"], exp_agree[k]) for k in want if k in got
+               and (got[k]["xs_agrees_with_mane"] == "True") != exp_agree[k]}
+        ck.check("truth", f"{mode}/em: xs_agrees_with_mane reported (QC only, not required)",
                  not bad, f"{bad}")
         bad = {want[k]["label"]: (got[k]["donor-acceptor"], got[k]["strand"], got[k]["count"])
                for k in want if k in got
                and (got[k]["donor-acceptor"], got[k]["strand"], int(got[k]["count"]))
                != (want[k]["motif"], want[k]["strand"], want[k]["total_support"])}
         ck.check("truth", f"{mode}/em: annotated motif, MANE strand and read count reported", not bad, f"{bad}")
-        print(f"        note: {mode}/em match types: "
-              f"{sorted((want[k]['label'], got[k]['match_type']) for k in want if k in got)}")
+        print(f"        note: {mode}/em (label, xs_strand, xs_agrees_with_mane): "
+              f"{sorted((want[k]['label'], got[k]['xs_strand'], got[k]['xs_agrees_with_mane']) for k in want if k in got)}")
 
     print("== Strand audit (strand_audit: unknown strand, match types, before/after)")
     audit = {(r["mode"], r["level"], r["subset"], r["metric"]): r
@@ -192,17 +195,18 @@ def main():
             unk = [j for j in seqs if model_tiecov_strand(j, mode) == "."]
             nc = [j for j in J if j["expected_conserved_correct"]]
             legacy_nc = [j for j in nc if j["strand"] == "+" and model_tiecov_strand(j, mode) == "+"]
+            n_nc_mane = sum(m["motif"] not in CANONICAL for m in exp["mane_introns"])
             want = {
-                ("analysis_set", "all", "junctions_with_unknown_strand_record"): (len(unk), len(seqs)),
-                ("analysis_set", "all", "read_support_unknown_strand"):
+                ("analysis_set", "all", "junctions_without_xs_consensus"): (len(unk), len(seqs)),
+                ("analysis_set", "all", "read_support_without_xs_consensus"):
                     (sum(j["total_support"] for j in unk), sum(j["total_support"] for j in seqs)),
-                ("analysis_set", "non_canonical_mane", "match_strand_confirmed"):
+                ("analysis_set", "non_canonical_mane", "coordinate_matches"): (len(nc), n_nc_mane),
+                ("analysis_set", "non_canonical_mane", "coordinate_matches_xs_agrees_with_mane"):
                     (sum(model_tiecov_strand(j, mode) == j["strand"] for j in nc), len(nc)),
-                ("analysis_set", "non_canonical_mane", "match_unknown_strand"):
-                    (sum(model_tiecov_strand(j, mode) == "." for j in nc), len(nc)),
+                ("analysis_set", "non_canonical_mane", "coordinate_matches_minus_strand_mane"):
+                    (sum(j["strand"] == "-" for j in nc), len(nc)),
                 ("analysis_set", "non_canonical_mane", "legacy_coordinate_matches"):
-                    (len(legacy_nc), len(exp["mane_introns"]) - sum(
-                        m["motif"] in CANONICAL for m in exp["mane_introns"])),
+                    (len(legacy_nc), n_nc_mane),
                 ("analysis_set", "non_canonical_mane", "legacy_matches_retained_after_fix"):
                     (len(legacy_nc), len(legacy_nc)),
             }
