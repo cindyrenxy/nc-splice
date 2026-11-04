@@ -182,6 +182,38 @@ def main():
         print(f"        note: {mode}/em match types: "
               f"{sorted((want[k]['label'], got[k]['match_type']) for k in want if k in got)}")
 
+    print("== Strand audit (strand_audit: unknown strand, match types, before/after)")
+    audit = {(r["mode"], r["level"], r["subset"], r["metric"]): r
+             for r in read_tsv(os.path.join(R, "junctions/strand_audit.tsv"))}
+    for mode in MODES:
+        for style, tag in [("default", "default"), ("edge_matching", "em")]:
+            name = f"{mode}_{tag}"
+            seqs = [j for j in J if j["expected_in_seqs"]]
+            unk = [j for j in seqs if model_tiecov_strand(j, mode) == "."]
+            nc = [j for j in J if j["expected_conserved_correct"]]
+            legacy_nc = [j for j in nc if j["strand"] == "+" and model_tiecov_strand(j, mode) == "+"]
+            want = {
+                ("analysis_set", "all", "junctions_with_unknown_strand_record"): (len(unk), len(seqs)),
+                ("analysis_set", "all", "read_support_unknown_strand"):
+                    (sum(j["total_support"] for j in unk), sum(j["total_support"] for j in seqs)),
+                ("analysis_set", "non_canonical_mane", "match_strand_confirmed"):
+                    (sum(model_tiecov_strand(j, mode) == j["strand"] for j in nc), len(nc)),
+                ("analysis_set", "non_canonical_mane", "match_unknown_strand"):
+                    (sum(model_tiecov_strand(j, mode) == "." for j in nc), len(nc)),
+                ("analysis_set", "non_canonical_mane", "legacy_coordinate_matches"):
+                    (len(legacy_nc), len(exp["mane_introns"]) - sum(
+                        m["motif"] in CANONICAL for m in exp["mane_introns"])),
+                ("analysis_set", "non_canonical_mane", "legacy_matches_retained_after_fix"):
+                    (len(legacy_nc), len(legacy_nc)),
+            }
+            bad = {}
+            for (level, subset, metric), (num, den) in want.items():
+                r = audit.get((name, level, subset, metric))
+                g = None if r is None else (int(r["numerator"]), int(r["denominator"] or 0))
+                if g != (num, den):
+                    bad[metric] = (g, (num, den))
+            ck.check("truth", f"{name}: strand audit counts and denominators", not bad, f"{bad}")
+
     print("== Flanking windows + BLAST (flank_junctions, build_blast_db, conservation_blast)")
     flank = 50
     for mode, sub in [("ref", "em"), ("no_ref", "em_no_ref")]:

@@ -129,6 +129,8 @@ rule all:
         f"{F}/mouse_eval.png",
         f"{F}/chimp_eval_no_ref.png",
         f"{F}/mouse_eval_no_ref.png",
+        # Unknown-strand / MANE-match audit (S.1/S.2), all four modes
+        f"{R}/junctions/strand_audit.tsv",
 
 
 localrules: all, indexes, download, write_bam_list
@@ -640,6 +642,35 @@ rule mane_validated:
             --em-no-ref-dir  {params.no_ref_em} \
             --mane-file      {input.mane_sites} \
             --figures        {params.figures} 2>{log}
+        """
+
+
+# ── strand_audit ───────────────────────────────────────────────────────────────
+JXN_MODES = {"ref_default": "ref/default", "ref_em": "ref/edge_matching",
+             "no_ref_default": "no_ref/default", "no_ref_em": "no_ref/edge_matching"}
+
+rule strand_audit:
+    """Quantify unknown-strand junctions and MANE match types per mode (TSV with explicit units/denominators)."""
+    input:
+        beds = [f"{R}/junctions/{d}/filtered.out.junctions.bed" for d in JXN_MODES.values()],
+        seqs = [f"{R}/junctions/{d}/filtered_splice_pair_seqs.txt" for d in JXN_MODES.values()],
+        mane_sites = f"{R}/mane/splice_sites.mane.csv",
+    output:
+        f"{R}/junctions/strand_audit.tsv",
+    log:
+        f"{L}/strand_audit.log",
+    conda:
+        "../envs/nc-splice.yaml"
+    params:
+        scripts   = SCRIPTS,
+        modes     = " ".join(f"--mode {n}={R}/junctions/{d}" for n, d in JXN_MODES.items()),
+        min_reads = MIN_JXN,
+    shell:
+        """
+        python3 {params.scripts}/strand_audit.py {params.modes} \
+            --mane-file          {input.mane_sites} \
+            --min-junction-reads {params.min_reads} \
+            --out                {output} 2>{log}
         """
 
 

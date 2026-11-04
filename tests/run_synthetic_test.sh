@@ -40,8 +40,8 @@ python tests/synthetic/make_synthetic.py --outdir tests/synthetic/data >/dev/nul
 if diff -r /tmp/ncsplice_gen_a tests/synthetic/data >/dev/null; then ok "two generations byte-identical"; else bad "generator not deterministic"; fi
 
 step "2. Snakemake dry-run"
-if "${SMK[@]}" -n > /tmp/ncs_dry.log 2>&1 && grep -qE "^total +28$" /tmp/ncs_dry.log; then
-    ok "dry-run DAG: 28 jobs"; else bad "dry-run"; tail -20 /tmp/ncs_dry.log; fi
+if "${SMK[@]}" -n > /tmp/ncs_dry.log 2>&1 && grep -qE "^total +29$" /tmp/ncs_dry.log; then
+    ok "dry-run DAG: 29 jobs"; else bad "dry-run"; tail -20 /tmp/ncs_dry.log; fi
 
 step "3. Full run + ground-truth checks"
 if "${SMK[@]}" > /tmp/ncs_run1.log 2>&1; then ok "snakemake full run"; else bad "snakemake full run"; tail -30 /tmp/ncs_run1.log; fi

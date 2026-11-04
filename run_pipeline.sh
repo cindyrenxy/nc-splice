@@ -145,6 +145,16 @@ if [[ "$MODE" == "all" || "$MODE" == "analysis" ]]; then
             --mane-file      "${MANE_DIR}/splice_sites.mane.csv" \
             --figures        "$FIGURES_DIR"
 
+    run_step "strand_audit" \
+        python3 "${SCRIPT_DIR}/scripts/strand_audit.py" \
+            --mode ref_default="${JXN_DIR}/ref/default" \
+            --mode ref_em="${JXN_DIR}/ref/edge_matching" \
+            --mode no_ref_default="${JXN_DIR}/no_ref/default" \
+            --mode no_ref_em="${JXN_DIR}/no_ref/edge_matching" \
+            --mane-file      "${MANE_DIR}/splice_sites.mane.csv" \
+            --min-junction-reads "$MIN_JUNCTION_READS" \
+            --out            "${JXN_DIR}/strand_audit.tsv"
+
     run_step "flank_junctions" \
         python3 "${SCRIPT_DIR}/scripts/flank_conserved_junction.py" \
             --em-csv         "${JXN_DIR}/ref/edge_matching/conserved_non_canonical.csv" \
