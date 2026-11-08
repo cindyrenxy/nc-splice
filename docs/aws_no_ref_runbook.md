@@ -12,6 +12,7 @@ Conventions:
   no-ref work; **[new]** marks commands that depend on `alignment_modes` / single-mode analysis
   (added 2026-11-04) or on `tests/check_real_run.py`.
 - Prices are approximate us-east-1 on-demand prices; check the AWS pricing pages for your region.
+  The m6i prices were the same in us-east-2, where the v37 run was billed USD 0.384/h and 0.768/h.
   Times and sizes marked *estimate* have not been measured; the pilot measures them.
 
 Scientific scope is unchanged: 17 Geuvadis runs (ERR1880xx), 100 reads summed over the XS
@@ -19,13 +20,36 @@ records of a structural junction in the TieBrush-merged BED of all samples (not 
 ±50 bp flanks, BLASTN E <= 1e-5, GENCODE v37 / GRCh38.p13 "ALL" genome. A one-sample pilot checks
 function and resources; its junction counts are not scientific results.
 
+## Status of the v37 no-ref run (completed)
+
+| Item | Record |
+|---|---|
+| Run | 2026-11-07, us-east-2, `m6i.2xlarge` pilot (`pilot1`, ERR188060) then `m6i.4xlarge` full run (17 samples), repo commit `c24ac61`, image `sha256:12eb6446…` (`logs/v37/run_info.txt`) |
+| Measured | full run 3.5 h (17:34–21:02 UTC); genome-only index 18 min / 6.2 GB on the pilot; per-sample alignment 4–16 min, ~4.9 GB; TieBrush+TieCov ~42 min per style (`logs/v37/benchmarks/`) |
+| Compute cost | 7.03 h `m6i.2xlarge` + 16.38 h `m6i.4xlarge` = USD 15.28, plus EBS USD 0.87 (covered by account credits) |
+| Cleanup | instance terminated 2026-11-07; 300 GB data volume deleted 2026-11-08 after checking the S3 archive; nothing else is running |
+| Archive (`s3://nc-splice/nc-splice/`) | `raw/geuvadis/fastq/` (34 FASTQs; sizes match `config/samples.tsv`, MD5 in object metadata), `refs/`, `runs/pilot1/`, `runs/v37_no_ref/{results,figures,logs}`, `runs/v37_no_ref/bam/` (17 sorted BAMs + `.bai`, edge-matching merged BAM; Standard-IA), `images/nc-splice-c24ac61.tar.gz`; ~USD 3/month |
+| Not archived (rebuildable) | genome-only HISAT2 index, BLAST databases, default and MANE-filtered merged BAMs, coverage bedgraphs |
+| Known gap | `manifests/data_manifest.tsv` was written during the pilot only (A.4 was not repeated after A.5); the MD5s of all 34 FASTQs are in `config/samples.tsv` and in the S3 object metadata |
+
+The results and their comparison with the 2025 report are in
+[`docs/no_ref_results_v37.md`](no_ref_results_v37.md).
+
 ## Order of work
 
-1. **Phase 0** [Mac]: account safety, AWS CLI sign-in, S3 bucket, IAM role, SSH key.
+**One-time infrastructure** (done once per account and instance):
+
+1. **Phase 0** [Mac]: account limits and safety, AWS CLI sign-in, S3 bucket, IAM role, SSH key.
 2. **Phase B, steps B.1–B.6**: launch the instance, mount EBS, connect, install, clone, build Docker.
+
+**Repeatable workflow execution** (per dataset or run; the instance and disk are reused):
+
 3. **Phase A** [EC2]: download the pilot sample and references, verify MD5, copy them to S3.
 4. **Phase B, steps B.7–B.13**: tests, index, one-sample pilot, inspection, archive, stop.
-5. **Phase C**: all 17 runs, full no-ref analysis, archive, clean up.
+5. **Phase C**: resize, all 17 runs, full no-ref analysis, archive, clean up.
+
+[Troubleshooting](#troubleshooting) and the [cost overview](#cost-overview-approximate-us-east-1-on-demand)
+are at the end.
 
 Data transfer runs on EC2 because S3 cannot fetch a URL by itself: something must download the
 file and upload it. Downloading to your Mac and uploading again would move ~68 GB twice over a
@@ -47,6 +71,17 @@ costs nothing.
 ---
 
 ## Phase 0 — one-time setup [Mac]
+
+### 0.0 Account limits that block launching
+
+Check these before anything else; each one stops the launch with an error that does not name
+the cause clearly.
+
+| Limit | Check | Requirement |
+|---|---|---|
+| Account plan | `aws freetier get-account-plan-state` | `PAID`. A Free plan account can launch only small Free Tier instance types (no m6i). Upgrading keeps the remaining credits. |
+| Allowed region | an `explicit deny ... service control policy` error | If the account belongs to an AWS Organization, an SCP may allow only some regions. Use an allowed region for every command (`--region`), even if the CLI default region differs. |
+| vCPU quota | `aws service-quotas get-service-quota --service-code ec2 --quota-code L-1216C47A --region <REGION>` | At least 8 for the pilot (m6i.2xlarge) and 16 for the full run (m6i.4xlarge). The quota is per region. |
 
 ### 0.1 Account safety and a budget
 
@@ -73,9 +108,14 @@ aws configure sso
 aws sso login --profile nc-splice  # repeat when the session expires (hours)
 
 export AWS_PROFILE=nc-splice
-export AWS_REGION=<REGION>         # e.g. us-east-1; use the same region everywhere
+export AWS_REGION=us-east-2        # region of the v37 run; use the same region everywhere
+                                   # (~/.aws/config may default to another region)
 aws sts get-caller-identity        # prints your account and assumed role
 ```
+
+Recent AWS CLI v2 versions also offer `aws login` (console sign-in, short-lived credentials) as an
+alternative to IAM Identity Center. `aws configure list` should show a credential type such as `sso` or
+`login`, never static keys.
 
 `aws configure sso` caches temporary credentials under `~/.aws/`, outside the repository. Do not run
 `aws configure` with access keys, and never put credentials in the repo. `.gitignore` excludes
@@ -84,10 +124,11 @@ aws sts get-caller-identity        # prints your account and assumed role
 ### 0.3 Private S3 bucket
 
 ```bash
-# [Mac] bucket names are global: e.g. nc-splice-<your-initials>-<random digits>
-export BUCKET=<UNIQUE_BUCKET_NAME>
+# [Mac] the v37 run used the bucket "nc-splice" in us-east-2 (bucket names are global;
+# pick another unique name in a different account)
+export BUCKET=nc-splice
 
-aws s3 mb "s3://$BUCKET" --region "$AWS_REGION"
+aws s3 mb "s3://$BUCKET" --region "$AWS_REGION"          # skip if the bucket already exists
 # New buckets block public access and encrypt objects (SSE-S3) by default; confirm:
 aws s3api get-public-access-block --bucket "$BUCKET"     # all four settings true
 aws s3api put-bucket-versioning --bucket "$BUCKET" --versioning-configuration Status=Enabled
@@ -156,7 +197,7 @@ aws ec2 authorize-security-group-ingress --group-id "$SG" --protocol tcp --port 
 
 ---
 
-## Phase B (part 1) — launch and prepare the instance
+## Phase B (part 1) — launch and prepare the instance (one-time)
 
 ### B.1 Launch an amd64 instance [Mac]
 
@@ -224,12 +265,12 @@ sudo apt-get update
 sudo apt-get install -y docker.io docker-buildx git tmux unzip
 sudo usermod -aG docker ubuntu         # then log out (exit) and ssh in again
 curl -fsSL https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip -o /tmp/awscliv2.zip
-unzip -q /tmp/awscliv2.zip -d /tmp && sudo /tmp/aws/install
+unzip -oq /tmp/awscliv2.zip -d /tmp && sudo /tmp/aws/install   # -o: no prompts if rerun
 
 docker buildx version                  # BuildKit is required (Dockerfile uses TARGETARCH); if this
                                        # fails, install Docker Engine per docs.docker.com/engine/install/ubuntu
 aws sts get-caller-identity            # shows assumed-role/nc-splice-ec2/<instance id>: no keys on disk
-export BUCKET=<UNIQUE_BUCKET_NAME>     # add these exports to ~/.bashrc
+export BUCKET=nc-splice               # add these exports to ~/.bashrc
 ```
 
 Use `tmux` for anything long: `tmux new -s nc` starts a session, `Ctrl-b d` detaches, and
@@ -273,7 +314,7 @@ ncs() { docker run --rm -i -v /data/nc-splice:/work -v /data:/data \
 
 ---
 
-## Phase A — public data to S3 [EC2]
+## Phase A — public data to S3 [EC2] (repeatable)
 
 The repository already records the sources: `config/samples.tsv` (ENA run accession, per-mate
 URL, MD5, bytes) and `config/config.yaml` (GENCODE / NCBI URLs and MD5 of the `.gz` files). The
@@ -361,7 +402,9 @@ Do this at the start of Phase C, after resizing the data disk (C.1). It adds ~68
 ```bash
 # [EC2] in tmux
 cd /data/nc-splice
-ncs snakemake download --configfile config/config.yaml --cores 4 --resources downloads=4
+ncs snakemake download --configfile config/config.yaml --cores 4 --resources downloads=4 --keep-going
+#   ENA connections drop at times (curl exit 56): rerun the same command until it reports 100% done;
+#   finished files are skipped
 cd /data/geuvadis/fastq && md5sum -c MD5SUMS.expected                     # 34 x OK
 for f in /data/geuvadis/fastq/*.fastq.gz; do
     aws s3 cp "$f" "s3://$BUCKET/nc-splice/raw/geuvadis/fastq/$(basename "$f")" \
@@ -376,7 +419,7 @@ should this one.
 
 ---
 
-## Phase B (part 2) — one-sample pilot
+## Phase B (part 2) — one-sample pilot (repeatable)
 
 ### B.7 Tests on amd64 [EC2] [repo + new]
 
@@ -532,7 +575,7 @@ then fetch the new DNS name (B.2).
 
 ---
 
-## Phase C — full no-ref analysis
+## Phase C — full no-ref analysis (repeatable)
 
 ### C.1 Size the instance and disk from the pilot [Mac]
 
@@ -542,7 +585,9 @@ ERR188060 is 15.2 M of the 472.5 M read pairs (×31). From the pilot benchmarks:
   alignments at once (halves the wall time).
 - **BAM space** ≈ 31 × pilot BAM size. **Peak disk** ≈ FASTQ 68 GB + all BAMs + 2–3 SAMs in flight
   (SAMs are `temp()` and sorted first) + refs/index/DBs ~20 GB + TieBrush outputs (merged and
-  MANE-filtered BAMs for both styles). *Estimate:* 300–450 GB, so **500 GB**.
+  MANE-filtered BAMs for both styles). A **300 GB** data disk was sufficient for the v37 no-ref
+  run of 17 samples. EBS volumes can grow but not shrink, and one volume can be modified only
+  once every 6 hours, so pick the final size in one step.
 - **TieBrush memory** is not known for 17 samples; the 1-sample `junctions_no_ref_*` max_rss is a
   lower bound. Start with **m6i.4xlarge** (16 vCPU, 64 GB, ~USD 0.77/h). Use r6i.4xlarge (128 GB,
   ~USD 1.01/h) if TieBrush runs out of memory.
@@ -550,11 +595,15 @@ ERR188060 is 15.2 M of the 472.5 M read pairs (×31). From the pilot benchmarks:
 ```bash
 # [Mac] instance stopped: change type, grow the data disk, start
 aws ec2 modify-instance-attribute --instance-id "$IID" --instance-type '{"Value":"m6i.4xlarge"}'
-aws ec2 modify-volume --volume-id "$VOL" --size 500
+aws ec2 modify-volume --volume-id "$VOL" --size 300
 aws ec2 start-instances --instance-ids "$IID" && aws ec2 wait instance-running --instance-ids "$IID"
-# [EC2] grow the filesystem to the new disk size (online, no data loss)
-sudo resize2fs /dev/<nvme1n1> && df -h /data
+# [EC2] grow the filesystem to the new disk size (online, no data loss; whole-disk ext4, no growpart)
+sudo resize2fs "$(findmnt -no SOURCE /data)" && df -h /data
+nproc && free -g | head -2                                     # 16 vCPU, ~62 GB
 ```
+
+m6i.4xlarge uses all 16 vCPU of the quota in 0.0, so no other instance can run in that region
+at the same time.
 
 Then make the 17 runs available (A.5): download from ENA, or `aws s3 sync` them from
 `raw/geuvadis/fastq/` if they are already in S3.
@@ -629,6 +678,17 @@ aws s3 ls "s3://$BUCKET/nc-splice/runs/v37_no_ref/" --recursive --summarize --hu
 Without archived BAMs, the alignments can be rebuilt from the FASTQs (S3 or ENA), the pinned commit
 and the saved Docker image, at the cost of re-aligning.
 
+Then stop the instance (B.13) and copy the tables, figures and logs to the repository on your Mac,
+where `results/`, `figures/` and `logs/` are gitignored:
+
+```bash
+# [Mac] in the repository root (~0.7 GB; S3 to the internet ~USD 0.09/GB)
+aws s3 sync "s3://$BUCKET/nc-splice/runs/v37_no_ref/" ./v37_download/ --exclude "bam/*"
+mkdir -p results figures logs
+mv v37_download/results results/v37 && mv v37_download/figures figures/v37 \
+    && mv v37_download/logs logs/v37 && rmdir v37_download
+```
+
 ### C.6 Clean up and stop paying
 
 ```bash
@@ -651,16 +711,32 @@ S3 keeps costing ~USD 0.023/GB-month (Standard) or ~USD 0.0125/GB-month (Standar
 USD 2–4/month for FASTQs, references and results. FASTQs can be deleted from S3 later because ENA
 keeps them and the MD5s are pinned. Check the Billing console (Cost Explorer) the next day.
 
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `AccessDenied ... with an explicit deny in a service control policy` | Region not allowed by an Organizations SCP | Use the allowed region for every command (0.0) |
+| `run-instances` rejects m6i on a new account | Free plan | Upgrade to the Paid plan (0.0) |
+| `VcpuLimitExceeded` | Regional vCPU quota | Request an increase for `L-1216C47A` in that region (0.0) |
+| `ssh` times out | Public IP of the Mac changed | Add the new IP to the security group (0.5) |
+| `client_loop: send disconnect: Broken pipe` | Idle SSH connection dropped | Reconnect with `ssh -o ServerAliveInterval=60 ...`, then `tmux attach -t <session>`; jobs in tmux keep running |
+| New public IP / DNS after `start-instances` | Expected on every start | Get it again with `describe-instances` (B.1) |
+| `download_fastq` fails with `curl exit 56` / `md5 MISMATCH` after a dropped connection | ENA connection reset mid-transfer | Rerun the download with `--keep-going` (A.5); verified files are skipped |
+| `Directory cannot be locked` / incomplete files after a kill | Snakemake lock or partial outputs | C.3: `--unlock`, then `--rerun-incomplete` |
+| `unzip` asks `replace ...?` | Rerunning the AWS CLI install | Use `unzip -o`; the installed CLI is unaffected |
+| A deleted S3 object still costs storage | Bucket versioning keeps old versions | Delete the version too: `aws s3api delete-object --bucket "$BUCKET" --key <key> --version-id <id>` (`list-object-versions` shows the IDs) |
+| Shell heredoc never ends or a command such as `[EC2]` is "not found" | A label or prompt was pasted with the command | Paste only the command lines |
+
 ## Cost overview (approximate, us-east-1 on-demand)
 
 | Item | Rate | Pilot | Full no-ref |
 |---|---|---|---|
 | m6i.2xlarge / m6i.4xlarge | USD 0.38 / 0.77 per h | ~4–6 h: USD 2–3 | ~10–20 h (*estimate*): USD 8–16 |
-| gp3 EBS (root 40 + data 150 → 500 GB) | USD 0.08 per GB-month | ~USD 0.5/day | ~USD 1.4/day while it exists |
+| gp3 EBS (root 40 + data 150 → 300 GB) | USD 0.08 per GB-month | ~USD 0.5/day | ~USD 0.9/day while it exists |
 | Public IPv4 | USD 0.005 per h | small | small |
 | S3 Standard / Standard-IA | USD 0.023 / 0.0125 per GB-month | < USD 0.5/month | USD 2–4/month |
 | Data in from ENA/GENCODE/NCBI, EC2↔S3 same region | free | | |
 | Data out to the internet (downloads to your Mac) | ~USD 0.09 per GB | figures only | figures/tables only |
 
-The biggest avoidable costs are a running but idle instance and an orphaned 500 GB volume.
+The biggest avoidable costs are a running but idle instance and an orphaned data volume.
 Stop the instance whenever you are not using it, and delete volumes once their data is archived.
