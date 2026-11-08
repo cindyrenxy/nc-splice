@@ -669,6 +669,8 @@ for _mode in ALIGNMENT_MODES:
         input:
             chimp_tsv = f"{R}/conservation/{CONS_DIR[_mode]}/chimp_blast_results.tsv",
             mouse_tsv = f"{R}/conservation/{CONS_DIR[_mode]}/mouse_blast_results.tsv",
+            # junctionN = row N of this table; its strand decides donor vs acceptor
+            junctions = f"{R}/junctions/{_mode}/edge_matching/conserved_non_canonical.csv",
         output:
             chimp_eval = f"{F}/chimp_eval{_sfx}.png",
             mouse_eval = f"{F}/mouse_eval{_sfx}.png",
@@ -686,6 +688,7 @@ for _mode in ALIGNMENT_MODES:
             python3 {params.scripts}/plot_conservation.py \
                 --chimp-tsv          {input.chimp_tsv} \
                 --mouse-tsv          {input.mouse_tsv} \
+                --junctions-csv      {input.junctions} \
                 --chimp-out          {output.chimp_eval} \
                 --mouse-out          {output.mouse_eval} \
                 --alignment-mode     {params.mode} \

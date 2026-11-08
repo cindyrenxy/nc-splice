@@ -188,6 +188,7 @@ if [[ "$MODE" == "all" || "$MODE" == "conservation" ]]; then
             python3 "${SCRIPT_DIR}/scripts/plot_conservation.py" \
                 --chimp-tsv          "${CONS_DIR}/em${SFX}/chimp_blast_results.tsv" \
                 --mouse-tsv          "${CONS_DIR}/em${SFX}/mouse_blast_results.tsv" \
+                --junctions-csv      "${JXN_DIR}/${AM}/edge_matching/conserved_non_canonical.csv" \
                 --chimp-out          "${FIGURES_DIR}/chimp_eval${SFX}.png" \
                 --mouse-out          "${FIGURES_DIR}/mouse_eval${SFX}.png" \
                 --alignment-mode     "$AM" \
