@@ -102,7 +102,7 @@ def plot_conservation_multi_species(chimp_tsv, mouse_tsv, junctions_csv, chimp_o
         ax.axhline(y=moderate_threshold, color='blue', linestyle=':', linewidth=1,
                    label=f'E={moderate_threshold}')
         ax.set_yscale("log")
-        ax.set_ylabel("$log_2(E-value)$")
+        ax.set_ylabel("E-value (log scale)")
         ax.set_xlabel("Arbitrary junction number")
         fig.suptitle(f"BLAST e-value for splice site in {species}")
         ax.set_title(subtitle)

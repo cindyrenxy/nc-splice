@@ -1,6 +1,7 @@
 # v37 no-ref results (final) and comparison with the 2025 report
 
-Status: **final** for the no-reference (genome-only HISAT2 index) branch, GENCODE v37.
+Status: **final** for the no-reference (genome-only HISAT2 index) branch, GENCODE v37. The numbers
+apply to this mode and annotation only; ref mode and GENCODE v42 have no verified real-data results.
 Recorded 2026-11-08. All numbers below were read from the files named next to them; nothing in
 this document required new alignment, TieBrush, TieCov or BLAST runs.
 
@@ -14,10 +15,10 @@ Exact replacement text for the 2025 report is in [`report_errata_2025.md`](repor
 | Tools | HISAT2 2.2.1, samtools 1.21, TieBrush/TieCov 0.0.7, BLAST+ 2.16.0 (`envs/nc-splice.yaml`, `Dockerfile`; BLAST version also in the `*_detailed_alignment.txt` headers) |
 | Samples | 17 Geuvadis runs, ERR1880{23,25,28,30,31,33,34,35,36,37,40,42,44,57,60,66,78}, one per individual (`config/samples.tsv`) |
 | References | GRCh38.p13 genome FASTA and GTF from GENCODE release 37; chimpanzee RefSeq GCF_028858775.2 (NHGRI_mPanTro3-v2.1_pri; file name `mPanTro3-v2.0.fa`); mouse GRCm39 from GENCODE release M27 |
-| BLAST databases | chimp 26 sequences / 3,177,756,316 letters; mouse 61 sequences / 2,728,222,451 letters. Both equal the databases behind the 2025 results (runbook B.9) |
+| BLAST databases | chimp 26 sequences / 3,177,756,316 letters; mouse 61 sequences / 2,728,222,451 letters. Both equal the databases behind the 2025 results ([runbook §3.1](aws_no_ref_runbook.md#31-pilot-one-sample-err188060-the-smallest-run), reference regression check) |
 | Parameters | unchanged: 100 reads, ±50 bp, BLASTN E ≤ 1e-5, 1e-40 / 1e-10 reference lines |
 | Invariant checks | `tests/check_real_run.py --run v37 --mode no_ref --other-mode-absent`: all passed (`logs/v37/check_real_run.txt`) |
-| Conservation figures | regenerated on 2026-11-08 at commit `6965ccf`, which only fixed the donor/acceptor labels (DEVELOPMENT_PLAN N.5), from the unchanged BLAST tables. Regenerated locally (matplotlib 3.10.8, not the pinned 3.9.2); junctions, E-values and bar heights were verified identical to the run's figures. The run's originals are in `figures/v37/superseded_pre_strand_fix/` and in S3 |
+| Conservation figures | regenerated on 2026-11-08 at commit `6965ccf`, which only fixed the donor/acceptor labels (DEVELOPMENT_PLAN N.5), from the unchanged BLAST tables. Regenerated locally (matplotlib 3.10.8, not the pinned 3.9.2); junctions, E-values and bar heights were verified identical to the run's figures. The run's originals are in `figures/v37/superseded_pre_strand_fix/` and in S3. On 2026-11-29 the tracked figures (`results_snapshot/v37_no_ref/figures/`) were regenerated again from the same tables with the pinned environment (matplotlib 3.9.2): the axis label `log_2(E-value)` was wrong, since raw E-values are drawn on a base-10 logarithmic axis, and is now `E-value (log scale)` (DEVELOPMENT_PLAN N.7) |
 | Archive | `s3://nc-splice/nc-splice/runs/v37_no_ref/` (results, figures, logs, 17 sorted BAMs + merged edge-matching BAM); inputs under `raw/` and `refs/` (see the runbook status table) |
 
 **2025 baseline.** Report `Project_Report_580_658_Ren.pdf` (dated 2025-11-30; the only version
@@ -34,7 +35,7 @@ case-level values are known only from the report figures.
 | Read-weighted motif frequencies | GT-AG 99.162 %, GC-AG 0.667 %, AT-AC 0.056 %; most frequent non-canonical pair CT-TC 0.014 % (not a MANE pair), then AT-AT 0.012 %, GT-TG 0.010 %; all non-canonical pairs 0.116 % | `.../filtered_splice_pair_analysis.csv` |
 | MANE non-canonical pair types seen in RNA-seq | 9 of 10; GG-AG not observed with an assigned strand (5 unknown-strand junctions, 986 reads, would read GG-AG on the minus strand) | `.../filtered_splice_pair_selected.csv`, `filtered_splice_pair_seqs.txt` |
 | default vs edge-matching | `filtered.out.junctions.bed`, `filtered_splice_pair_seqs.txt` and `filtered_splice_pair_analysis.csv` are byte-identical; the merged BAMs differ (sample bedgraphs 123,887,881 vs 126,866,194 bytes) | `junctions/no_ref/{default,edge_matching}/` |
-| MANE-validated non-canonical junctions | **21**: AT-AT 7, AT-AG 5, GT-AT 3, GT-GG 3, AT-AA 1, TT-AG 1, GT-TG 1; 13 on `+`, 8 on `-`; 143–4,458 reads | `junctions/no_ref/edge_matching/conserved_non_canonical.csv` |
+| MANE-matched non-canonical junctions | **21**: AT-AT 7, AT-AG 5, GT-AT 3, GT-GG 3, AT-AA 1, TT-AG 1, GT-TG 1; 13 on `+`, 8 on `-`; 143–4,458 reads | `junctions/no_ref/edge_matching/conserved_non_canonical.csv` |
 | Chimpanzee | 42/42 flanks (21/21 junctions) hit; identity 97–100 %; E 2.7e-45 to 3.6e-39; 40/42 ≤ 1e-40; splice dinucleotide identical in all 42 alignments | `conservation/em_no_ref/chimp_*` |
 | Mouse | 12/42 flanks from 10/21 junctions hit; identity 86–97 %; E 3.1e-34 to 1.9e-16 (none ≤ 1e-40, all ≤ 1e-10); both flanks only for junctions 3 and 11; splice dinucleotide identical in 10 of the 12 aligned flanks | `conservation/em_no_ref/mouse_*` |
 
@@ -47,7 +48,7 @@ Mouse detail (dinucleotides compared in the best BLAST alignment, genomic + stra
 - Junction 8, ACTR10 AT-AG: only the donor flank aligns, and mouse has GT (canonical donor).
 - Junctions 1, 2, 5, 10, 13, 17, 21: one flank aligns, with an identical dinucleotide.
 
-### Validated junctions
+### MANE-matched non-canonical junctions
 
 Intron coordinates are the TieCov junction-BED convention (0-based first intron base, exclusive
 end). "In 2025 report" applies the 2025 matching rules to the per-record TieCov BED of this run
@@ -82,7 +83,10 @@ the 2025 Fig. 4b. For junction 20 the deciding record is the 2,651-read `.` reco
 | 21 | chrX:120546616-120547135 | - | AT-AG | CUL4B (ENST00000371322.11) | 782 | -,. | no (S.1) | 2.7e-45 / 1.3e-43 | 1.1e-18 / – |
 
 Junction numbers are the BLAST query numbers (`junction{i}` = row `i` of
-`conserved_non_canonical.csv`) and the x-axis of `figures/v37/{chimp,mouse}_eval_no_ref.png`.
+`conserved_non_canonical.csv`) and the x-axis of
+`results_snapshot/v37_no_ref/figures/{chimp,mouse}_eval_no_ref.png`. Those figures draw one bar per
+BLASTN hit (lower is a better match). The mouse figure therefore shows only 10 junctions: 4, 6, 7, 9,
+12, 14, 15, 16, 18, 19 and 20 have no hit and are not on its axis.
 
 ## 3. Comparison with the 2025 report (no-ref only)
 
@@ -91,12 +95,12 @@ Junction numbers are the BLAST query numbers (`junction{i}` = row `i` of
 | §3.1 / Fig. 1a, MANE v37 pair frequencies | 99.090 / 0.763 / 0.109 %, 10 non-canonical types | identical | consistent | same annotation and code path |
 | §3.2 / Fig. 2c-d, motif frequencies | GT-AG > 99 %; GC-AG, AT-AC second and third | 99.16 / 0.67 / 0.056 % | consistent | — |
 | §3.2 / Fig. 3c-d, MANE types in RNA-seq | 10 of 10 | 9 of 10 (no GG-AG) | expected difference | GG-AG came only from unknown-strand junctions read as minus (S.2); now unassigned (S.8) |
-| §3.3 / Fig. 4b, validated junctions | 7 (6 AT-AT, 1 GT-GG) | 21 | expected difference | S.1 admits the 8 minus-strand junctions; S.2/S.8 (and S.9) admit 6 plus-strand junctions whose reads carry no XS. The 2025 seven are all retained |
+| §3.3 / Fig. 4b, "validated" (MANE-matched) junctions | 7 (6 AT-AT, 1 GT-GG) | 21 | expected difference (method correction, no new junctions: all 21 are annotated MANE introns) | S.1 admits the 8 minus-strand junctions; S.2/S.8 (and S.9) admit 6 plus-strand junctions whose reads carry no XS. The 2025 seven are all retained |
 | §3.3, AT-AT most prevalent | 6 of 7 | 7 of 21 (still most frequent) | qualified | AT-AT is its own reverse complement, so it was the only pair that survived reading XS-less junctions as minus |
 | §3.3, junction 9 (RMC1 GT-GG) reads | ~565 | 1215 | expected difference | S.9: the `+` (565) and XS-less (650) records are now summed |
 | §3.3, annotation-bias inference (19 vs 7) | stated | unsupported | not comparable | the 7 was an undercount; the 19 ref-mode junctions were produced by the same 2025 logic (and contain one duplicate row, S.6) and were not recomputed |
-| §3.4 / Fig. 5b, chimp | all conserved, near-perfect | 21/21, 97–100 % identity, dinucleotides identical | consistent | the weakest 2025 hit (2025 junction 3, donor) is junction 7 here (E 3.6e-39) |
-| §3.4 / Fig. 5d, mouse | 2 of 7 junctions hit; 1 with conserved dinucleotides | 10 of 21 hit, none ≤ 1e-40; full pair retained in 1 (USP21) | consistent conclusion, updated numbers | among the 2025 seven, SMC3 (one flank) and KCMF1 (both flanks) are the hits, as in 2025 |
+| §3.4 / Fig. 5b, chimp | all conserved, near-perfect | 21/21, 97–100 % identity, dinucleotides identical | consistent observation; no inference about function (S.13) | the weakest 2025 hit (2025 junction 3, donor) is junction 7 here (E 3.6e-39) |
+| §3.4 / Fig. 5d, mouse | 2 of 7 junctions hit; 1 with conserved dinucleotides | 10 of 21 hit, none ≤ 1e-40; full pair retained in 1 (USP21) | consistent observation, updated numbers; the 2025 conclusion of poor conservation in mouse is untested (S.12, S.13) | among the 2025 seven, SMC3 (one flank) and KCMF1 (both flanks) are the hits, as in 2025 |
 | §4, default = edge-matching | identical, called surprising | byte-identical | consistent; explanation corrected | TieBrush `-E` changes how reads are grouped into merged records, not the number of reads spanning an intron, which is what TieCov reports |
 
 No unexplained discrepancy remains for the no-ref branch.
@@ -110,11 +114,27 @@ No unexplained discrepancy remains for the no-ref branch.
 - **Unknown orientation.** 393 junctions (196,559 reads; 0.09 % of reads) have neither MANE
   coordinates nor an XS consensus and are excluded from motif frequencies, including 9 junctions
   that would read AT-AT on either strand.
-- **Mouse dinucleotide check.** Based on the best BLAST alignment of each 100 bp flank only; no
+- **Mouse dinucleotide check.** Based on a single BLAST alignment of each 100 bp flank only; no
   synteny or splice-site prediction in mouse.
+- **BLAST sensitivity (S.12).** The searches use the BLAST+ default `megablast` task (28-nt word,
+  reward/penalty 1/−2, as recorded in `*_detailed_alignment.txt`), designed for closely related
+  sequences, and `-max_target_seqs 1`, which keeps the first qualifying subject rather than
+  guaranteeing the best one. Mouse "no hit" calls therefore reflect search sensitivity as well as
+  sequence divergence; half of each window is intronic. Identical in the 2025 analysis, so the
+  comparison with 2025 is like for like.
+- **No background control (S.13).** No reference set (for example flanks of canonical MANE
+  introns) was searched with the same settings, so the chimpanzee/mouse contrast cannot be
+  attributed to the non-canonical status of these junctions.
+- **Pooled read support.** Counts are TieBrush-merged over the 17 samples; how many individuals
+  support each junction was not computed.
+- **Sample ERR188060 (S.14).** Overall alignment rate 88.60 % versus 94.87–98.01 % for the other
+  16 samples (`logs/v37/align_no_ref_*.log`); not investigated.
 - **2025 case-level mapping.** 2025 junction numbers are matched to the current ones assuming the
   2025 numbering also followed the sorted junction table; this is supported by the chimp and mouse
   bar patterns but cannot be checked against tables (the 2025 no-ref BLAST tables are empty files).
+- **Scope of the conservation result.** The 21 junctions are MANE-matched with RNA-seq read support,
+  not experimentally validated. Chimpanzee similarity is not evidence of functional importance, and
+  missing mouse hits are not evidence that a site is not conserved (S.12, S.13).
 - **Ref mode.** The with-annotation results in the report (Fig. 2a-b, 3a-b, 4a, 5a, 5c; 19
   junctions; 2 mouse junctions) come from the 2025 code and were not recomputed. They are affected
   by the same S.1/S.2/S.9 logic, and the HISAT2 index differs from the one the workflow builds (S.5).
@@ -129,6 +149,8 @@ No unexplained discrepancy remains for the no-ref branch.
   obtain the historical `hg38c_gencode.v37` index (S.5); then align, merge and analyse with the
   same corrected logic, reusing the archived FASTQs, references and MANE tables.
 - S.11: inspect reads at junctions 13 and 19.
+- S.12 / S.13: a sensitivity search (`-task blastn` or `dc-megablast`, no `-max_target_seqs`) and a
+  canonical-intron background set; both change the conservation analysis and need owner approval.
 - GENCODE v42 run (`config/config.v42.yaml`).
 - S3 housekeeping: noncurrent versions of the reference files (10.7 GB), one incomplete multipart
   upload, a lifecycle rule; refresh `data_manifest.tsv`.
