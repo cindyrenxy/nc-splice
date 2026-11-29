@@ -1,0 +1,14 @@
+no_ref/default: 727298 TieCov records, 722293 structural junctions, 101875 with >= 100 reads; MANE-intron matches 90755 (minus strand 44942); orientation {'mane': 90755, 'xs': 10727, 'unknown': 393}
+  PASS  one row per structural junction
+  PASS  all counts >= 100
+  PASS  count == sum of TieCov records (all XS states)
+  PASS  orientation in mane/xs/unknown
+  PASS  MANE-intron junctions oriented by MANE strand and motif
+no_ref/edge_matching: 727298 TieCov records, 722293 structural junctions, 101875 with >= 100 reads; MANE-intron matches 90755 (minus strand 44942); orientation {'mane': 90755, 'xs': 10727, 'unknown': 393}
+  PASS  one row per structural junction
+  PASS  all counts >= 100
+  PASS  count == sum of TieCov records (all XS states)
+  PASS  orientation in mane/xs/unknown
+  PASS  MANE-intron junctions oriented by MANE strand and motif
+  PASS  no ref outputs
+all checks passed
