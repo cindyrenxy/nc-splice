@@ -16,10 +16,13 @@
 #   analysis      — sample_analysis + MANE validation (requires junctions)
 #   conservation  — BLAST conservation (requires analysis)
 #
-# Before running:
-#   1. Activate the nc-splice conda environment
-#   2. Run prepare_data.sh to download reference genomes and FASTQs
-#   3. Edit config/config.yaml to set fastq_dir and genome paths
+# The Snakemake workflow is the primary way to run the analysis (see README); this is a
+# linear alternative that does not download anything. Before running:
+#   1. Use the Docker image, or activate the nc-splice environment (envs/nc-splice.yaml)
+#      with tiebrush/tiecov on PATH; check with: bash shell/check_tools.sh
+#   2. Download and verify the inputs: snakemake download --configfile config/config.yaml
+#      --cores 4 --resources downloads=4 (prepare_data.sh is superseded)
+#   3. Set fastq_dir and the genome paths in the config for your machine
 
 set -euo pipefail
 

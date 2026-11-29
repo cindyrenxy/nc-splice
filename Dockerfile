@@ -1,7 +1,7 @@
 # nc-splice: single image containing every tool the workflow needs.
 #
 # The image holds SOFTWARE ONLY. The repository, references, FASTQs, indexes,
-# intermediates and results are bind-mounted at run time (see README "Docker").
+# intermediates and results are bind-mounted at run time (see README "Reproducibility & Quick Start").
 #
 # Build (native architecture of the host):
 #   docker build -t nc-splice:dev .

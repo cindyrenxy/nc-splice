@@ -14,10 +14,20 @@ tmp/
 data/
 !data/test/
 
-# ignore pipeline outputs
-results/
-figures/
-logs/
+# ignore pipeline outputs (repository root only: report and snapshot figures are tracked)
+/results/
+/figures/
+/logs/
+
+# never track large intermediates or raw data, wherever they are
+*.bam
+*.bai
+*.sam
+*.bedgraph
+*.ht2
+*.fastq
+*.fastq.gz
+*.fq.gz
 
 # ignore binary files
 tiebrush

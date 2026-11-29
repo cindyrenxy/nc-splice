@@ -1,5 +1,7 @@
-# v42 annotation run — copy of config.yaml with run_name and annotation_gtf changed.
-# Run the pipeline with: bash run_pipeline.sh --config config/config.v42.yaml
+# v42 annotation run — copy of config.yaml with only the annotation identity keys changed
+# (run_name, annotation_gtf, annotation_url, annotation_md5).
+# Run with: snakemake --configfile config/config.v42.yaml --cores <N>
+#   (linear alternative: bash run_pipeline.sh --config config/config.v42.yaml)
 # v37 outputs under results/v37/ are untouched.
 
 # --- Run identity ---
