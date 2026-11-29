@@ -13,7 +13,7 @@ This project detects and characterizes non-canonical splice junctions (dinucleot
 2. Validates them against RNA-seq data from 17 Geuvadis samples aligned with HISAT2
 3. Assesses evolutionary conservation in chimpanzee and mouse using BLASTN
 
-The scientific conclusion — that non-canonical splice sites show strong chimpanzee conservation but poor mouse conservation — depends on the integrity of every filtering threshold, coordinate extraction step, and alignment mode in this pipeline. **Nothing about the biology may be changed without explicit discussion.**
+The scientific results — MANE-matched non-canonical junctions with RNA-seq read support and their BLASTN matches in chimpanzee and mouse (interpretation and limits: `docs/report_errata_2025.md`) — depend on the integrity of every filtering threshold, coordinate extraction step, and alignment mode in this pipeline. **Nothing about the biology may be changed without explicit discussion.**
 
 ---
 
@@ -23,7 +23,7 @@ These decisions were locked during planning. Do not revisit during implementatio
 
 | Decision | Choice | Rationale |
 |----------|--------|-----------|
-| Sample count | **17 samples** — ERR188023, 025, 028, 030, 031, 033–037, 040, 042, 044, 057, 060, 066, 078 | Report abstract says "18" but Methods and `alignment.sh` both list 17 accessions |
+| Sample count | **17 samples** — ERR188023, 025, 028, 030, 031, 033–037, 040, 042, 044, 057, 060, 066, 078 | 2025 report text says "18" (§2.1, §3.2; abstract not re-checked) but Methods and `alignment.sh` both list 17 accessions |
 | Annotation versioning | **One GTF per run, parameterized by `run_name`** | v37 is the primary run; v42 is a second independent run with a different config; no version-specific logic lives in any script |
 | Output namespacing | **`results/{run_name}/`, `figures/{run_name}/`, `logs/{run_name}/`** | Keeps runs fully independent on disk; running v42 never overwrites v37 outputs |
 | Two-tier pipeline design | **Tier 1** (annotation-independent: FASTQ download, no-ref alignment) runs once; **Tier 2** (annotation-dependent: MANE extraction, ref-guided alignment, validation, conservation) reruns per annotation version | Data download is separate from the analysis pipeline |
@@ -63,54 +63,52 @@ These parameters must also be present as named keys in `config/config.yaml` — 
 nc-splice/
 ├── config/
 │   ├── config.yaml               # primary run (v37); single source of truth for all paths + parameters
-│   ├── config.v42.yaml           # template for v42 run (run_name + annotation_gtf changed only)
-│   └── config.ec2.yaml           # EC2-specific paths template (Phase 3)
+│   ├── config.v42.yaml           # v42 run (annotation identity keys changed only)
+│   ├── config.synthetic.yaml     # synthetic integration test
+│   └── samples.tsv               # 17-run ENA manifest: per-mate URL, MD5, size
 ├── workflow/
-│   └── Snakefile
-├── scripts/                      # Python analysis scripts (moved from root)
-├── shell/                        # shell orchestration scripts (moved from root)
-│   └── load_config.sh            # sources config.yaml keys as shell env vars
-├── envs/
-│   └── nc-splice.yaml            # conda environment spec with pinned versions
-├── data/
-│   └── test/                     # 1-sample, 1M-read test dataset
-├── results/                      # pipeline outputs (gitignored content)
-│   └── {run_name}/               # one subtree per annotation run (e.g. v37, v42)
-├── figures/                      # plots (gitignored content)
-│   └── {run_name}/
-├── logs/
-│   └── {run_name}/
-├── prepare_data.sh               # Tier 1: download refs + FASTQs (annotation-independent; run once)
-├── run_pipeline.sh               # Tier 2: master analysis runner (annotation-dependent)
+│   └── Snakefile                 # the workflow: download, indexes, analysis
+├── scripts/                      # Python analysis scripts
+├── shell/                        # shell scripts (load_config.sh, fetch_verified.sh, check_tools.sh, ...)
+├── envs/                         # conda spec + per-architecture lock files
+├── Dockerfile                    # single image: locked env + TieBrush/TieCov 0.0.7
+├── tests/                        # unit/, synthetic/ (generated data), check_real_run.py
+├── docs/                         # methodology, results, AWS runbook, 2025 errata
+├── results_snapshot/
+│   └── v37_no_ref/               # small tracked copy of the final no-ref tables/figures + MD5SUMS
+├── data/                         # references, FASTQs, indexes, BLAST DBs (gitignored)
+├── results/ figures/ logs/       # pipeline outputs per {run_name} (gitignored, root only)
+├── run_pipeline.sh               # linear alternative to Snakemake (always runs both modes)
+├── prepare_data.sh               # superseded by `snakemake download`
 ├── README.md
 ├── DEVELOPMENT_PLAN.md
 └── CLAUDE.md                     # this file
 ```
 
-See `DEVELOPMENT_PLAN.md` §2 for the full rationale and directory layout.
+See `DEVELOPMENT_PLAN.md` §2 for the original rationale.
 
 ---
 
 ## Two-Tier Pipeline Design
 
-The pipeline is split into two tiers to separate annotation-independent from annotation-dependent work:
+The pipeline separates annotation-independent from annotation-dependent work. Both tiers are
+Snakemake targets of `workflow/Snakefile` (`prepare_data.sh` is superseded):
 
-**Tier 1 — `prepare_data.sh` (run once, annotation-independent)**
-- Downloads FASTQ files for all 17 Geuvadis samples
-- Downloads GRCh38, chimpanzee, and mouse reference genomes
-- Downloads GENCODE GTF annotation(s)
-- Verifies MD5 checksums
-- Supports `--mode refs|fastq|test|all`
+**Tier 1 — annotation-independent (`snakemake download`, `snakemake indexes`)**
+- Downloads the FASTQ pairs of the 17 Geuvadis samples (`config/samples.tsv`) and verifies their MD5
+- Downloads GRCh38, chimpanzee and mouse genomes and the GENCODE GTF, MD5-checked before decompression
+- Builds the genome-only HISAT2 index and the BLAST databases (shared by all runs); `indexes` also
+  builds the annotation-guided index (annotation-dependent, under `results/{run_name}/`) when
+  `ref` is in `alignment_modes`
 
-**Tier 2 — `run_pipeline.sh` (run per annotation version, annotation-dependent)**
-- Reads `--config config/config.yaml` (or an alternate config for a different run)
-- Builds HISAT2 index (annotation-dependent step)
-- Runs MANE extraction, alignment, junction extraction, validation, and conservation analysis
+**Tier 2 — annotation-dependent (default target, per `run_name`)**
+- MANE extraction, alignment, junction extraction, junction analysis and conservation
 - All outputs namespaced under `results/{run_name}/`
 
-Running the pipeline with v42 means: copy `config/config.yaml` to `config/config.v42.yaml`, change `run_name` to `"v42"` and `annotation_gtf` to the v42 GTF path, then call:
+Running v42 means using `config/config.v42.yaml`, which differs from `config/config.yaml` only in
+`run_name`, `annotation_gtf`, `annotation_url` and `annotation_md5`:
 ```bash
-bash run_pipeline.sh --config config/config.v42.yaml
+snakemake --configfile config/config.v42.yaml --cores 16
 ```
 No scripts change. v37 outputs are untouched.
 

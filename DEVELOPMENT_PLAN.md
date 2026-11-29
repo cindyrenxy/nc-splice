@@ -726,6 +726,9 @@ Issues found while executing the workflow for the first time (all fixed):
 | [ ] S.5 Ref-guided index genome | HPC used prebuilt `hg38c_gencode.v37`; workflow builds from GRCh38.p13 (all regions incl. alts/patches) + v37 GTF. Owner accepted rebuilding on EC2; results may differ from historical ref-mode alignment. | audit |
 | [ ] S.6 Historical duplicate row | historical conserved set has 19 rows but 18 unique junctions (rows 15/16 identical, chr5:140659834-140660114) | `git show 32b9c3c:conserved_junctions.fa` |
 | [ ] S.7 TieBrush `-E` semantics | TieBrush docs: `-E/--exon` groups reads with identical exon boundaries; CLAUDE.md calls it "edge-matching". Flag unchanged; wording only. | TieBrush README |
+| [ ] S.12 BLAST search sensitivity | Found in the 2026-11-21 audit: `conservation_blast` gives no `-task`, so BLAST+ runs `megablast` (28-nt word, reward/penalty 1/-2; scoring line in `*_detailed_alignment.txt`), tuned for closely related sequences; `-max_target_seqs 1` keeps the first qualifying subject, not necessarily the best. Same in 2025. Disclosed as a limitation; any change (e.g. `-task blastn` sensitivity run) needs owner approval | `results/v37/conservation/em_no_ref/mouse_detailed_alignment.txt` |
+| [ ] S.13 No background control for conservation | No canonical-intron (or other) reference set searched with the same settings, so the chimp/mouse contrast cannot be attributed to non-canonical status. Disclosed as a limitation; adding a control is new analysis (owner approval) | audit 2026-11-21 |
+| [ ] S.14 ERR188060 alignment rate | 88.60 % overall alignment rate vs 94.87-98.01 % for the other 16 samples (no-ref). Not investigated | `logs/v37/align_no_ref_*.log` |
 
 ### Phase 2c Tasks (no-ref-only execution, AWS preparation) — owner request 2026-11-04
 
@@ -737,8 +740,27 @@ Issues found while executing the workflow for the first time (all fixed):
 | [x] N.4 Manual AWS runbook | `docs/aws_no_ref_runbook.md` (S3 data staging, one-sample pilot, full no-ref run, cleanup) |
 | [x] N.5 Strand-aware donor/acceptor labels in conservation plots | Found in the v37 no-ref review (2026-11-08): `plot_conservation.py` labelled `junctionN_start` as donor and `_end` as acceptor on both strands; after S.1, 8 of 21 no-ref junctions are on `-`, so their labels were swapped (E-values were correct). Labels now follow the MANE strand of `conserved_non_canonical.csv` (new `--junctions-csv`); legend order fixed to donor, acceptor. `figures/v37/{chimp,mouse}_eval_no_ref.png` regenerated from the existing BLAST tables: junctions, E-values and bar heights identical, only the 16 chimp / 4 mouse minus-strand labels changed |
 | [x] N.6 Finalize the v37 no-ref stage | Results, provenance and comparison with the 2025 report in `docs/no_ref_results_v37.md` (all differences explained by S.1, S.2/S.8, S.9; the 2025 rules applied to this run's TieCov BED reproduce the 2025 Fig. 4b exactly); report replacement text in `docs/report_errata_2025.md`; runbook status table and bucket name (`nc-splice`, us-east-2). AWS: instance terminated 2026-11-07, data volume deleted 2026-11-08 after verifying the S3 archive. Ref mode, v42 and S.11 remain open (optional) |
+| [x] N.7 Conservation-plot axis label | `plot_conservation.py` drew raw E-values on a log axis labelled `log_2(E-value)` (also in 2025); label now `E-value (log scale)` (owner-approved 2026-11-29). Snapshot figures regenerated in the pinned image from the unchanged BLAST tables, `MD5SUMS` updated, previous version in `1eff629`; no-hit junctions documented |
+
+### Phase 2d Tasks (release and reanalysis addendum) — owner request 2026-11-21, release scope 2026-11-29
+
+Release `v1.0.0-no-ref` (dev -> main PR, merge commit): v37 no-ref only. Deferred: ref mode, v42, S.11-S.14, R.4, R.5 (do not block the release).
+
+Scope: a 4-6 page *Computational Reanalysis and Reproducibility Addendum* to the 2025 report (no-ref, v37), drafted in a separate Overleaf project (Overleaf Git repo = editable source; approved snapshots copied to `reports/addendum/`; no submodule/subtree). No pipeline change, no new AWS analysis.
+
+| Task | Notes |
+|------|-------|
+| [x] R.1 Stage A: documentation cleanup | condensed `docs/methodology.md` and `docs/aws_no_ref_runbook.md`; cross-references; BLAST caveats (S.12) and limitations (S.12-S.14) in methodology/results; "MANE-matched" wording; CLAUDE.md tree and tiers; v42 config comment; README links |
+| [x] R.2 Stage A: root-anchored `.gitignore` | `/results/`, `/figures/`, `/logs/` (the unanchored `figures/` also ignored report and snapshot figures); global ignores for BAM/SAM/bedgraph/HISAT2 index/FASTQ |
+| [x] R.3 Stage A: `results_snapshot/v37_no_ref/` | final no-ref tables, BLAST results, figures, run provenance, per-sample alignment summary, `MD5SUMS` |
+| [ ] R.4 (deferred) Original 2025 report under `reports/original/` (directory not created yet) | PDF is an online-only OneDrive file; could not be read on 2026-11-21 or 2026-11-29 (OneDrive client not running). Abstract (17/18 samples) still to be checked |
+| [ ] R.5 (deferred) Stage B: LaTeX addendum (Overleaf) | after the owner clones the Overleaf repo; tables generated read-only from verified result files |
+| [x] R.7 Release preparation (2026-11-29) | README landing page, errata conclusions aligned with S.12/S.13, stale references fixed, validation rerun |
+| [ ] R.6 Stage C: publication | final diff review, credential/large-file check, commits; push to GitHub/Overleaf only with explicit approval |
 
 ### Phase 3 Tasks (AWS EC2 Validation)
+
+Superseded (2026-11-21): executed instead as Phase 2c (N.4 runbook, N.6 v37 no-ref run on EC2 with the Docker image on Ubuntu 24.04 rather than conda on 22.04; `config.ec2.yaml` was not needed). Kept for history.
 
 | Task | Notes |
 |------|-------|
@@ -757,6 +779,9 @@ Issues found while executing the workflow for the first time (all fixed):
 ## 7. Definition of Done
 
 The project is complete when all of the following are true:
+
+(Original list, kept for history. The `v1.0.0-no-ref` release covers v37 no-ref with Docker; `--use-conda`, an
+end-to-end real-data `run_pipeline.sh` run, Ubuntu 22.04 and ref-mode figures are outside it.)
 
 - [ ] No important hard-coded machine-specific paths exist in any script or shell file
 - [ ] All parameters (paths, thresholds, sample list) are exposed through `config/config.yaml` or CLI arguments
@@ -779,4 +804,10 @@ The project is complete when all of the following are true:
       tasks 1.14 (test dataset) and 1.15 (end-to-end validation) pending real data
 - [x] Phase 2: Snakemake — `workflow/Snakefile` complete (tasks 2.1–2.9); dry-run (2.10) and
       test-data validation (2.11) deferred to EC2 (Snakemake not installed locally)
-- [ ] Phase 3: AWS EC2 validation
+- [x] Phase 2b/2c: hardening, Docker image, tests, strand fixes (S.1, S.2, S.8, S.9, S.10), no-ref-only
+      execution (see tables above)
+- [x] Phase 3: AWS EC2 validation, done as the v37 no-ref run of 2026-11-07 (N.6)
+- [ ] Phase 2d: release preparation done (R.7); GitHub publication pending approval (R.6); R.4-R.5 deferred
+
+Note (2026-11-21): the Phase 1/2 lines above are historical; 1.14, 1.15, 2.10 and 2.11 were completed
+later (see the Phase 1 and Phase 2 task tables).
