@@ -12,7 +12,6 @@ tmp/
 
 # ignore data folder (large reference genomes and FASTQs)
 data/
-!data/test/
 
 # ignore pipeline outputs (repository root only: report and snapshot figures are tracked)
 /results/

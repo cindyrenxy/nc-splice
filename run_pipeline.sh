@@ -21,7 +21,7 @@
 #   1. Use the Docker image, or activate the nc-splice environment (envs/nc-splice.yaml)
 #      with tiebrush/tiecov on PATH; check with: bash shell/check_tools.sh
 #   2. Download and verify the inputs: snakemake download --configfile config/config.yaml
-#      --cores 4 --resources downloads=4 (prepare_data.sh is superseded)
+#      --cores 4 --resources downloads=4
 #   3. Set fastq_dir and the genome paths in the config for your machine
 
 set -euo pipefail
