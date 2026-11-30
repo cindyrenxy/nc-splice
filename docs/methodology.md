@@ -105,7 +105,7 @@ in MANE.
   the end of `*_detailed_alignment.txt`), which is tuned for closely related sequences. A missing
   mouse hit therefore does not by itself show the absence of a homologous region.
   `-max_target_seqs 1` keeps the first qualifying subject found during the search, which is not
-  guaranteed to be the best-scoring one. Both are reporting caveats (`DEVELOPMENT_PLAN.md` S.12),
+  guaranteed to be the best-scoring one. Both are reporting caveats ([S.12](no_ref_results_v37.md#4-documented-limitations-not-investigated-further)),
   not parameters to change silently.
 - **Interpretation.** The plots show each tabular hit's E-value with reference lines at 1e-40
   (strong) and 1e-10 (moderate); no hit is filtered by them. Raw E-values are drawn on a logarithmic

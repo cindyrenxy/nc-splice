@@ -18,7 +18,7 @@ Exact replacement text for the 2025 report is in [`report_errata_2025.md`](repor
 | BLAST databases | chimp 26 sequences / 3,177,756,316 letters; mouse 61 sequences / 2,728,222,451 letters. Both equal the databases behind the 2025 results ([runbook §3.1](aws_no_ref_runbook.md#31-pilot-one-sample-err188060-the-smallest-run), reference regression check) |
 | Parameters | unchanged: 100 reads, ±50 bp, BLASTN E ≤ 1e-5, 1e-40 / 1e-10 reference lines |
 | Invariant checks | `tests/check_real_run.py --run v37 --mode no_ref --other-mode-absent`: all passed (`logs/v37/check_real_run.txt`) |
-| Conservation figures | regenerated on 2026-11-08 at commit `6965ccf`, which only fixed the donor/acceptor labels (DEVELOPMENT_PLAN N.5), from the unchanged BLAST tables. Regenerated locally (matplotlib 3.10.8, not the pinned 3.9.2); junctions, E-values and bar heights were verified identical to the run's figures. The run's originals are in `figures/v37/superseded_pre_strand_fix/` and in S3. On 2026-11-29 the tracked figures (`results_snapshot/v37_no_ref/figures/`) were regenerated again from the same tables with the pinned environment (matplotlib 3.9.2): the axis label `log_2(E-value)` was wrong, since raw E-values are drawn on a base-10 logarithmic axis, and is now `E-value (log scale)` (DEVELOPMENT_PLAN N.7) |
+| Conservation figures | regenerated on 2026-11-08 at commit `6965ccf`, which only fixed the donor/acceptor labels, from the unchanged BLAST tables. Regenerated locally (matplotlib 3.10.8, not the pinned 3.9.2); junctions, E-values and bar heights were verified identical to the run's figures. The run's originals are in `figures/v37/superseded_pre_strand_fix/` and in S3. On 2026-11-29 the tracked figures (`results_snapshot/v37_no_ref/figures/`) were regenerated again from the same tables with the pinned environment (matplotlib 3.9.2): the axis label `log_2(E-value)` was wrong, since raw E-values are drawn on a base-10 logarithmic axis, and is now `E-value (log scale)` |
 | Archive | `s3://nc-splice/nc-splice/runs/v37_no_ref/` (results, figures, logs, 17 sorted BAMs + merged edge-matching BAM); inputs under `raw/` and `refs/` (see the runbook status table) |
 
 **2025 baseline.** Report `Project_Report_580_658_Ren.pdf` (dated 2025-11-30; the only version
@@ -107,6 +107,22 @@ No unexplained discrepancy remains for the no-ref branch.
 
 ## 4. Documented limitations (not investigated further)
 
+Codes S.* are used in the code comments, tests and documents:
+
+| Code | Topic | Status |
+|---|---|---|
+| S.1 | Minus-strand MANE intron bounds were 2 bp inside the intron | fixed 2026-11-03 |
+| S.2 | Junctions with XS `.` were read as minus-strand | fixed 2026-11-03 |
+| S.3 | Chimpanzee assembly: file name says `mPanTro3-v2.0`, data are GCF_028858775.2 (v2.1) | pinned by MD5 in `config/config.yaml`; file name kept |
+| S.4 | HISAT2 `AS`/`YS` tags of some non-canonical spliced reads differ between `-p 1` and `-p > 1` | not used downstream; alignments are otherwise identical (`tests/run_synthetic_test.sh`, step 9) |
+| S.5 | The ref index built by the workflow differs from the historical `hg38c_gencode.v37` | open (ref mode) |
+| S.6 | The 2025 ref-mode set has 19 rows but 18 unique junctions | documented (errata) |
+| S.7 | TieBrush `-E` groups reads by identical exon boundaries; the project calls this "edge-matching" | wording only |
+| S.8 | Motif orientation of junctions without XS strand | fixed 2026-11-04 |
+| S.9 | Read threshold was applied per TieCov XS record | fixed 2026-11-03 |
+| S.10 | MANE matching by coordinates only, XS is QC | decided 2026-11-03 |
+| S.11-S.14 | Limitations below | open |
+
 - **XS/MANE strand disagreement (S.11).** Junctions 13 (DGCR2) and 19 (ADAT2) are GT-AT introns of
   minus-strand MANE genes whose reads carry XS `+`: on the plus strand the same bases read AT-AC,
   a canonical motif, which HISAT2 uses to set XS. Coordinates match MANE, so they are kept (S.10);
@@ -138,6 +154,8 @@ No unexplained discrepancy remains for the no-ref branch.
 - **Ref mode.** The with-annotation results in the report (Fig. 2a-b, 3a-b, 4a, 5a, 5c; 19
   junctions; 2 mouse junctions) come from the 2025 code and were not recomputed. They are affected
   by the same S.1/S.2/S.9 logic, and the HISAT2 index differs from the one the workflow builds (S.5).
+- **Execution paths.** Verified with the Docker image and Snakemake. `--use-conda` has not been
+  exercised, and `run_pipeline.sh` has been run on synthetic data only.
 - **GENCODE v42.** The v42 MANE counts in the report (Fig. 1b) were not recomputed.
 - **Data manifest.** `s3://nc-splice/nc-splice/manifests/data_manifest.tsv` covers the pilot inputs
   only; the MD5s of all 34 FASTQs are in `config/samples.tsv` and the S3 object metadata.
@@ -148,10 +166,12 @@ No unexplained discrepancy remains for the no-ref branch.
   account's on-demand vCPU quota is 16, so a 256 GB instance needs Spot or a quota increase), or
   obtain the historical `hg38c_gencode.v37` index (S.5); then align, merge and analyse with the
   same corrected logic, reusing the archived FASTQs, references and MANE tables.
-- S.11: inspect reads at junctions 13 and 19.
+- S.11: inspect reads at junctions 13 and 19. S.14: examine the alignment rate of ERR188060.
 - S.12 / S.13: a sensitivity search (`-task blastn` or `dc-megablast`, no `-max_target_seqs`) and a
   canonical-intron background set; both change the conservation analysis and need owner approval.
 - GENCODE v42 run (`config/config.v42.yaml`).
+- Revision of the 2025 report from [`report_errata_2025.md`](report_errata_2025.md), including the
+  unchecked abstract.
 - S3 housekeeping: noncurrent versions of the reference files (10.7 GB), one incomplete multipart
   upload, a lifecycle rule; refresh `data_manifest.tsv`.
 - Upload the regenerated conservation figures to `s3://nc-splice/nc-splice/runs/v37_no_ref/figures/`

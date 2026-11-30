@@ -118,7 +118,6 @@ docker run --rm -v "$PWD:/work" nc-splice:dev bash tests/run_synthetic_test.sh  
 | [`results_snapshot/v37_no_ref/`](results_snapshot/v37_no_ref/README.md) | Snapshot contents and checksums |
 | [`docs/report_errata_2025.md`](docs/report_errata_2025.md) | Which 2025 conclusions hold, change, or are untested |
 | [`docs/aws_no_ref_runbook.md`](docs/aws_no_ref_runbook.md) | Running, archiving and restoring on AWS |
-| [`DEVELOPMENT_PLAN.md`](DEVELOPMENT_PLAN.md) | Task history and open items (S.*) |
 
 ## Current Scope & Limitations
 
@@ -130,3 +129,4 @@ docker run --rm -v "$PWD:/work" nc-splice:dev bash tests/run_synthetic_test.sh  
   mouse hit does not show that a site is not conserved, and chimpanzee similarity does not show function
   (S.12, S.13).
 - Other open items: strand disagreement at two junctions (S.11) and one sample with a lower alignment rate (S.14).
+  All codes: [limitations](docs/no_ref_results_v37.md#4-documented-limitations-not-investigated-further).

@@ -10,7 +10,7 @@ in [`docs/no_ref_results_v37.md`](../../docs/no_ref_results_v37.md); methods in
 | Item | Value |
 |---|---|
 | Run | 2026-11-07, AWS EC2 `m6i.4xlarge` (us-east-2), 17 Geuvadis samples |
-| Code | commit `c24ac61` (`logs/run_info.txt`); later code changes affect only the labels of the conservation plots (donor/acceptor `6965ccf`, N.5; y-axis, N.7 in DEVELOPMENT_PLAN) |
+| Code | commit `c24ac61` (`logs/run_info.txt`); later code changes affect only the labels of the conservation plots (donor/acceptor `6965ccf`; y-axis `93e3c07`) |
 | Software | Docker image `sha256:12eb6446215daee251aa73383c6d01836ebb7481c656682b482b958e02b08174` |
 | Config | `config/config.yaml` with `--config 'alignment_modes=[no_ref]'`; biological parameters unchanged (100 reads, ±50 bp, BLASTN E ≤ 1e-5) |
 | Full archive | `s3://nc-splice/nc-splice/runs/v37_no_ref/` (private; adds BAMs and the complete logs) |
