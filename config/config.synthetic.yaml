@@ -1,0 +1,50 @@
+# Synthetic integration-test run (tests/synthetic/). Generated, deterministic data:
+#   python tests/synthetic/make_synthetic.py
+#   snakemake --configfile config/config.synthetic.yaml --cores 4
+# Paths and sizes differ from production; biological parameters do NOT.
+
+# --- Run identity ---
+run_name: "synthetic"
+annotation_gtf: "tests/synthetic/data/annotation.gtf"
+
+# --- Alignment modes (HISAT2 index type; each mode is analysed independently) ---
+# ref = annotation-guided index (--ss/--exon, ~200 GB RAM); no_ref = genome-only index.
+# One mode only, without editing this file: --config 'alignment_modes=[no_ref]'
+alignment_modes: ["ref", "no_ref"]
+
+# --- Samples (2 synthetic samples: SYN01, SYN02) ---
+samples: [1, 2]
+sample_prefix: "SYN0"
+
+# --- Reference data paths ---
+genome_fasta: "tests/synthetic/data/genome.fa"
+chimp_fasta:  "tests/synthetic/data/chimp.fa"
+mouse_fasta:  "tests/synthetic/data/mouse.fa"
+fastq_dir:    "tests/synthetic/data/fastq"
+no_ref_index_dir: "results/synthetic/indexes/hisat2_no_ref"
+blast_db_dir: "results/synthetic/blast_db"
+
+# --- Tool paths ---
+tiebrush_bin:  "tiebrush"
+tiecov_bin:    "tiecov"
+parallel_jobs: 2
+
+# --- Biological parameters (do NOT change silently — identical to production) ---
+min_junction_reads: 100
+flank_bp: 50
+blast_evalue: "1e-5"
+strong_conservation_threshold: "1e-40"
+moderate_conservation_threshold: "1e-10"
+
+# --- Compute resources (tiny genome) ---
+threads_index: 2
+threads_align: 2
+threads_sort: 1
+threads_samtools_view: 1
+mem_mb_index_ref: 1000
+mem_mb_index_no_ref: 1000
+mem_mb_align: 1000
+mem_mb_sort: 500
+mem_mb_tiebrush: 1000
+mem_mb_python: 1000
+mem_mb_blastdb: 500

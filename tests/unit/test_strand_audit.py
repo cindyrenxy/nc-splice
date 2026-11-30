@@ -1,0 +1,65 @@
+"""strand_audit.py: denominators, unknown-strand fractions, collisions, before/after."""
+import os
+import unittest
+
+from _fixtures import strand_fixture, tmpdir, write_junction_bed
+
+import helpers
+import sample_analysis as sa
+import strand_audit as audit
+
+
+def run_audit(rows):
+    d = tmpdir(); t = strand_fixture(d)
+    coords = helpers.extract_pair_coordinates(os.path.join(d, "mane.gtf"))
+    coords.to_csv(os.path.join(d, "coords.bed"), sep="\t", index=False)
+    helpers.extract_pair_seqs([os.path.join(d, "coords.bed"), os.path.join(d, "genome.fa"),
+                               os.path.join(d, "sites.csv")])
+    em = os.path.join(d, "em")
+    write_junction_bed(os.path.join(em, "filtered.out.junctions.bed"), rows(t))
+    sa.extract_pair_seqs([os.path.join(em, "filtered.out.junctions.bed"), os.path.join(d, "genome.fa"),
+                          os.path.join(em, "filtered_splice_pair_seqs.txt")], 100)
+    out = audit.audit([("em", em)], os.path.join(d, "sites.csv"), 100, os.path.join(d, "a.tsv"))
+    return {(r[1], r[2], r[3]): (r[5], r[6]) for r in out}
+
+
+class TestStrandAudit(unittest.TestCase):
+    def test_xs_unknown_fractions_use_separate_denominators(self):
+        got = run_audit(lambda t: [(*t["plus"][:3], 150, "."), (*t["minus"][:3], 450, "-"),
+                                   ("chrT", 100, 150, 50, ".")])  # below threshold
+        self.assertEqual(got[("all_records", "all", "junctions_with_xs_unknown_record")], (2, 3))
+        self.assertEqual(got[("all_records", "all", "read_support_xs_unknown")], (200, 650))
+        self.assertEqual(got[("analysis_set", "all", "junctions_without_xs_consensus")], (1, 2))
+        self.assertEqual(got[("analysis_set", "all", "read_support_without_xs_consensus")], (150, 600))
+
+    def test_matches_and_before_after(self):
+        got = run_audit(lambda t: [(*t["plus"][:3], 150, "."), (*t["minus"][:3], 150, "-")])
+        nc = "non_canonical_mane"
+        self.assertEqual(got[("analysis_set", nc, "coordinate_matches")], (2, 2))
+        self.assertEqual(got[("analysis_set", nc, "coordinate_matches_xs_agrees_with_mane")], (1, 2))
+        self.assertEqual(got[("analysis_set", nc, "coordinate_matches_minus_strand_mane")], (1, 2))
+        # pre-fix: minus bounds wrong, '.' read as minus -> neither matched
+        self.assertEqual(got[("analysis_set", nc, "legacy_coordinate_matches")], (0, 2))
+        self.assertEqual(got[("analysis_set", nc, "change_coordinate_matches")], (2, ""))
+
+    def test_legacy_plus_strand_match_retained(self):
+        got = run_audit(lambda t: [(*t["plus"][:3], 150, "+")])
+        nc = "non_canonical_mane"
+        self.assertEqual(got[("analysis_set", nc, "legacy_coordinate_matches")], (1, 2))
+        self.assertEqual(got[("analysis_set", nc, "legacy_matches_retained_after_fix")], (1, 1))
+
+    def test_split_support_counted(self):
+        got = run_audit(lambda t: [(*t["plus"][:3], 60, "+"), (*t["plus"][:3], 50, "."),
+                                   (*t["minus"][:3], 150, "-"), (*t["minus"][:3], 20, ".")])
+        self.assertEqual(got[("all_records", "all", "junctions_split_across_xs_states")], (2, 2))
+        self.assertEqual(got[("all_records", "all", "junctions_passing_threshold")], (2, 2))
+        self.assertEqual(got[("all_records", "all",
+                              "junctions_passing_only_when_xs_states_summed")], (1, 2))
+        nc = "non_canonical_mane"
+        self.assertEqual(got[("analysis_set", nc, "coordinate_matches")], (2, 2))
+        # legacy (per-record threshold) loses the split + strand junction
+        self.assertEqual(got[("analysis_set", nc, "legacy_coordinate_matches")], (0, 2))
+
+
+if __name__ == "__main__":
+    unittest.main()

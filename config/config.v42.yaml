@@ -1,0 +1,74 @@
+# v42 annotation run — copy of config.yaml with only the annotation identity keys changed
+# (run_name, annotation_gtf, annotation_url, annotation_md5).
+# Run with: snakemake --configfile config/config.v42.yaml --cores <N>
+#   (linear alternative: bash run_pipeline.sh --config config/config.v42.yaml)
+# v37 outputs under results/v37/ are untouched.
+
+# --- Run identity ---
+run_name: "v42"
+annotation_gtf: "data/refs/gencode.human.v42.annotation.gtf"
+annotation_url: "https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_human/release_42/gencode.v42.annotation.gtf.gz"
+annotation_md5: "b3a1bb9b1239d8075dd2b031817a36da"
+
+# --- Alignment modes (HISAT2 index type; each mode is analysed independently) ---
+# ref = annotation-guided index (--ss/--exon, ~200 GB RAM); no_ref = genome-only index.
+# One mode only, without editing this file: --config 'alignment_modes=[no_ref]'
+alignment_modes: ["ref", "no_ref"]
+
+# --- Samples (confirmed 17; do NOT add or remove without discussion) ---
+samples: [23, 25, 28, 30, 31, 33, 34, 35, 36, 37, 40, 42, 44, 57, 60, 66, 78]
+sample_prefix: "ERR1880"
+
+# --- Reference data paths (set for your machine / EC2 mount) ---
+genome_fasta: "data/refs/GRCh38.p13.genome.fa"
+chimp_fasta:  "data/refs/mPanTro3-v2.0.fa"
+mouse_fasta:  "data/refs/GRCm39.genome.fa"
+fastq_dir:    "/data/geuvadis/fastq"
+# Genome-only HISAT2 index (annotation-independent; shared by all runs)
+no_ref_index_dir: "data/indexes/hisat2_no_ref"
+# BLAST databases for chimp/mouse (annotation-independent; shared by all runs)
+blast_db_dir: "data/blast_db"
+
+# --- Data preparation (download stage; see `snakemake download`) ---
+# Sample manifest: ENA accession, per-mate URL + MD5 for every sample above.
+sample_manifest: "config/samples.tsv"
+# Reference URLs + MD5 of the downloaded (.gz) file, from GENCODE MD5SUMS and
+# NCBI md5checksums.txt. Downloads are verified, then decompressed to the paths above.
+genome_url:  "https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_human/release_37/GRCh38.p13.genome.fa.gz"
+genome_md5:  "4f6d1cc1fb7741287c0946389fcbcbb6"
+mouse_url:   "https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_mouse/release_M27/GRCm39.genome.fa.gz"
+mouse_md5:   "0ad68def3b8b73ec766ce41138e3d409"
+# Chimpanzee: RefSeq GCF_028858775.2 (NHGRI_mPanTro3-v2.1_pri, 2024-01-08). The
+# historical BLAST hits (sseqid NC_072398.2) are RefSeq sequences of this assembly;
+# NCBI states the GenBank version (GCA_028858775.3) is NOT identical. The local
+# filename keeps the historical "mPanTro3-v2.0" label for continuity.
+chimp_url:   "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/028/858/775/GCF_028858775.2_NHGRI_mPanTro3-v2.1_pri/GCF_028858775.2_NHGRI_mPanTro3-v2.1_pri_genomic.fna.gz"
+chimp_md5:   "309855cb131a385205b11ffd49a1f589"
+
+# --- Tool paths (override if not on PATH) ---
+tiebrush_bin:  "tiebrush"
+tiecov_bin:    "tiecov"
+parallel_jobs: 4
+
+# --- Biological parameters (do NOT change silently — see CLAUDE.md) ---
+min_junction_reads: 100
+flank_bp: 50
+blast_evalue: "1e-5"
+strong_conservation_threshold: "1e-40"
+moderate_conservation_threshold: "1e-10"
+
+# --- Compute resources (per-rule threads / memory; tune to the instance) ---
+# Values are scheduling limits for Snakemake (--cores / --resources mem_mb=...),
+# not biological parameters. mem_mb_index_ref follows the HISAT2 manual (~200 GB
+# for a human genome with --ss/--exon); others are estimates until benchmarked.
+threads_index: 8
+threads_align: 8
+threads_sort: 4
+threads_samtools_view: 4
+mem_mb_index_ref: 200000
+mem_mb_index_no_ref: 16000
+mem_mb_align: 16000
+mem_mb_sort: 8000
+mem_mb_tiebrush: 32000
+mem_mb_python: 16000
+mem_mb_blastdb: 8000

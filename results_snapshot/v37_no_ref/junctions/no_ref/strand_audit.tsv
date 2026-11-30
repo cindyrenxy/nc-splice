@@ -1,0 +1,71 @@
+mode	level	subset	metric	unit	numerator	denominator	percent
+no_ref_default	analysis_set	all	min_junction_reads	reads	100		
+no_ref_default	all_records	all	records_xs_unknown	records	68492	727298	9.42
+no_ref_default	all_records	all	junctions_with_xs_unknown_record	unique_junctions	68492	722293	9.48
+no_ref_default	all_records	all	read_support_xs_unknown	reads	666198	230404996	0.29
+no_ref_default	all_records	all	junctions_split_across_xs_states	unique_junctions	4959	722293	0.69
+no_ref_default	all_records	all	junctions_with_both_xs_plus_and_minus	unique_junctions	57	722293	0.01
+no_ref_default	all_records	all	junctions_passing_threshold	unique_junctions	101875	722293	14.10
+no_ref_default	all_records	all	junctions_passing_only_when_xs_states_summed	unique_junctions	37	101875	0.04
+no_ref_default	analysis_set	all	junctions_motif_orientation_mane	unique_junctions	90755	101875	89.08
+no_ref_default	analysis_set	all	read_support_motif_orientation_mane	reads	220227579	226966089	97.03
+no_ref_default	analysis_set	all	junctions_motif_orientation_xs	unique_junctions	10727	101875	10.53
+no_ref_default	analysis_set	all	read_support_motif_orientation_xs	reads	6541951	226966089	2.88
+no_ref_default	analysis_set	all	junctions_motif_orientation_unknown	unique_junctions	393	101875	0.39
+no_ref_default	analysis_set	all	read_support_motif_orientation_unknown	reads	196559	226966089	0.09
+no_ref_default	analysis_set	all	junctions_without_xs_consensus	unique_junctions	421	101875	0.41
+no_ref_default	analysis_set	all	read_support_without_xs_consensus	reads	249653	226966089	0.11
+no_ref_default	analysis_set	all	xs_unknown_only_junctions_canonical_in_either_orientation	unique_junctions	16	399	4.01
+no_ref_default	analysis_set	all_mane	mane_introns	mane_introns	160813		
+no_ref_default	analysis_set	all_mane	mane_introns_in_multiple_transcripts	mane_introns	27	160813	0.02
+no_ref_default	analysis_set	all_mane	mane_introns_annotated_on_both_strands	mane_introns	0	160813	0.00
+no_ref_default	analysis_set	all_mane	coordinate_matches	mane_introns	90755	160813	56.44
+no_ref_default	analysis_set	all_mane	coordinate_matches_minus_strand_mane	mane_introns	44942	90755	49.52
+no_ref_default	analysis_set	all_mane	coordinate_matches_xs_agrees_with_mane	mane_introns	90723	90755	99.96
+no_ref_default	analysis_set	all_mane	legacy_coordinate_matches	mane_introns	45807	160813	28.48
+no_ref_default	analysis_set	all_mane	legacy_matches_retained_after_fix	mane_introns	45807	45807	100.00
+no_ref_default	analysis_set	all_mane	change_coordinate_matches	mane_introns	44948		
+no_ref_default	analysis_set	non_canonical_mane	mane_introns	mane_introns	62		
+no_ref_default	analysis_set	non_canonical_mane	mane_introns_in_multiple_transcripts	mane_introns	0	62	0.00
+no_ref_default	analysis_set	non_canonical_mane	mane_introns_annotated_on_both_strands	mane_introns	0	62	0.00
+no_ref_default	analysis_set	non_canonical_mane	coordinate_matches	mane_introns	21	62	33.87
+no_ref_default	analysis_set	non_canonical_mane	coordinate_matches_minus_strand_mane	mane_introns	8	21	38.10
+no_ref_default	analysis_set	non_canonical_mane	coordinate_matches_xs_agrees_with_mane	mane_introns	6	21	28.57
+no_ref_default	analysis_set	non_canonical_mane	legacy_coordinate_matches	mane_introns	7	62	11.29
+no_ref_default	analysis_set	non_canonical_mane	legacy_matches_retained_after_fix	mane_introns	7	7	100.00
+no_ref_default	analysis_set	non_canonical_mane	change_coordinate_matches	mane_introns	14		
+no_ref_em	analysis_set	all	min_junction_reads	reads	100		
+no_ref_em	all_records	all	records_xs_unknown	records	68492	727298	9.42
+no_ref_em	all_records	all	junctions_with_xs_unknown_record	unique_junctions	68492	722293	9.48
+no_ref_em	all_records	all	read_support_xs_unknown	reads	666198	230404996	0.29
+no_ref_em	all_records	all	junctions_split_across_xs_states	unique_junctions	4959	722293	0.69
+no_ref_em	all_records	all	junctions_with_both_xs_plus_and_minus	unique_junctions	57	722293	0.01
+no_ref_em	all_records	all	junctions_passing_threshold	unique_junctions	101875	722293	14.10
+no_ref_em	all_records	all	junctions_passing_only_when_xs_states_summed	unique_junctions	37	101875	0.04
+no_ref_em	analysis_set	all	junctions_motif_orientation_mane	unique_junctions	90755	101875	89.08
+no_ref_em	analysis_set	all	read_support_motif_orientation_mane	reads	220227579	226966089	97.03
+no_ref_em	analysis_set	all	junctions_motif_orientation_xs	unique_junctions	10727	101875	10.53
+no_ref_em	analysis_set	all	read_support_motif_orientation_xs	reads	6541951	226966089	2.88
+no_ref_em	analysis_set	all	junctions_motif_orientation_unknown	unique_junctions	393	101875	0.39
+no_ref_em	analysis_set	all	read_support_motif_orientation_unknown	reads	196559	226966089	0.09
+no_ref_em	analysis_set	all	junctions_without_xs_consensus	unique_junctions	421	101875	0.41
+no_ref_em	analysis_set	all	read_support_without_xs_consensus	reads	249653	226966089	0.11
+no_ref_em	analysis_set	all	xs_unknown_only_junctions_canonical_in_either_orientation	unique_junctions	16	399	4.01
+no_ref_em	analysis_set	all_mane	mane_introns	mane_introns	160813		
+no_ref_em	analysis_set	all_mane	mane_introns_in_multiple_transcripts	mane_introns	27	160813	0.02
+no_ref_em	analysis_set	all_mane	mane_introns_annotated_on_both_strands	mane_introns	0	160813	0.00
+no_ref_em	analysis_set	all_mane	coordinate_matches	mane_introns	90755	160813	56.44
+no_ref_em	analysis_set	all_mane	coordinate_matches_minus_strand_mane	mane_introns	44942	90755	49.52
+no_ref_em	analysis_set	all_mane	coordinate_matches_xs_agrees_with_mane	mane_introns	90723	90755	99.96
+no_ref_em	analysis_set	all_mane	legacy_coordinate_matches	mane_introns	45807	160813	28.48
+no_ref_em	analysis_set	all_mane	legacy_matches_retained_after_fix	mane_introns	45807	45807	100.00
+no_ref_em	analysis_set	all_mane	change_coordinate_matches	mane_introns	44948		
+no_ref_em	analysis_set	non_canonical_mane	mane_introns	mane_introns	62		
+no_ref_em	analysis_set	non_canonical_mane	mane_introns_in_multiple_transcripts	mane_introns	0	62	0.00
+no_ref_em	analysis_set	non_canonical_mane	mane_introns_annotated_on_both_strands	mane_introns	0	62	0.00
+no_ref_em	analysis_set	non_canonical_mane	coordinate_matches	mane_introns	21	62	33.87
+no_ref_em	analysis_set	non_canonical_mane	coordinate_matches_minus_strand_mane	mane_introns	8	21	38.10
+no_ref_em	analysis_set	non_canonical_mane	coordinate_matches_xs_agrees_with_mane	mane_introns	6	21	28.57
+no_ref_em	analysis_set	non_canonical_mane	legacy_coordinate_matches	mane_introns	7	62	11.29
+no_ref_em	analysis_set	non_canonical_mane	legacy_matches_retained_after_fix	mane_introns	7	7	100.00
+no_ref_em	analysis_set	non_canonical_mane	change_coordinate_matches	mane_introns	14		

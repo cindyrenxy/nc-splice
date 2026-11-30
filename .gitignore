@@ -10,11 +10,23 @@ venv/
 *.log
 tmp/
 
-# ignore data folder
+# ignore data folder (large reference genomes and FASTQs)
 data/
 
-# ignore figures folder
-figures/
+# ignore pipeline outputs (repository root only: report and snapshot figures are tracked)
+/results/
+/figures/
+/logs/
+
+# never track large intermediates or raw data, wherever they are
+*.bam
+*.bai
+*.sam
+*.bedgraph
+*.ht2
+*.fastq
+*.fastq.gz
+*.fq.gz
 
 # ignore binary files
 tiebrush
@@ -22,3 +34,20 @@ tiecov
 
 # ignore macOS system files
 .DS_Store
+
+# Snakemake metadata / conda envs
+.snakemake/
+
+# Synthetic test data (regenerated deterministically by tests/synthetic/make_synthetic.py)
+tests/synthetic/data/
+
+# Local credentials: never commit (AWS keys, EC2 SSH key pairs, credential files).
+# On EC2 use an IAM instance role instead of access keys.
+aws_secrets/
+.aws/
+*.pem
+*.key
+*.ppk
+credentials
+credentials.*
+.env.*

@@ -1,0 +1,37 @@
+name: nc-splice
+# Exact top-level pins. Fully resolved, per-platform lock files (every package,
+# build string and md5) live next to this file:
+#   envs/nc-splice.linux-amd64.lock    (EC2 x86_64)
+#   envs/nc-splice.linux-arm64.lock    (Apple Silicon Docker / Graviton)
+# Regenerate both with: bash envs/make_locks.sh
+#
+# Python 3.9 -> 3.11: required by Snakemake >= 8 so the whole workflow runs in one env.
+# tiebrush/tiecov are not packaged on bioconda; the Docker image builds them from
+# source (pinned commit, see Dockerfile).
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  # Python analysis stack
+  - python=3.11.10
+  - pandas=2.2.3
+  - numpy=1.26.4
+  - biopython=1.84
+  - matplotlib-base=3.9.2
+  - seaborn-base=0.13.2
+  - pyyaml=6.0.2
+  # Workflow manager. Snakemake 8 calls `conda info` to hash rule environments
+  # for provenance even without --use-conda, so conda itself must be present.
+  - snakemake-minimal=8.30.0
+  - conda=25.1.1
+  # Bioinformatics tools
+  - hisat2=2.2.1
+  - samtools=1.21
+  - bedtools=2.31.1
+  - blast=2.16.0
+  # GNU userland required by MANE extraction (gawk match() with array, grep -P)
+  - gawk=5.3.1
+  - grep=3.11
+  # Orchestration helpers used by shell/ scripts and download rules
+  - parallel=20240922
+  - curl=8.10.1

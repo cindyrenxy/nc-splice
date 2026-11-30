@@ -1,0 +1,1609 @@
+BLASTN 2.16.0+
+
+
+Reference: Zheng Zhang, Scott Schwartz, Lukas Wagner, and Webb
+Miller (2000), "A greedy algorithm for aligning DNA sequences", J
+Comput Biol 2000; 7(1-2):203-14.
+
+
+
+Database: data/refs/mPanTro3-v2.0.fa
+           26 sequences; 3,177,756,316 total letters
+
+
+
+Query= junction1_start::chr1:37945800-37945900
+
+Length=100
+                                                                      Score     E
+Sequences producing significant alignments:                          (Bits)  Value
+
+NC_072398.2 Pan troglodytes isolate AG18354 chromosome 1, NHGRI_m...  182     4e-44
+
+
+>NC_072398.2 Pan troglodytes isolate AG18354 chromosome 1, NHGRI_mPanTro3-v2.1_pri, 
+whole genome shotgun sequence
+Length=231299448
+
+ Score = 182 bits (98),  Expect = 4e-44
+ Identities = 98/98 (100%), Gaps = 0/98 (0%)
+ Strand=Plus/Minus
+
+Query  1          AGGAGGCGGCTCTGCCGGCTGTCCCCCTCACACAGCACACCTTGCACCGCCTGCGGCTCA  60
+                  ||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
+Sbjct  193045429  AGGAGGCGGCTCTGCCGGCTGTCCCCCTCACACAGCACACCTTGCACCGCCTGCGGCTCA  193045370
+
+Query  61         GAGTCAAGGGAAGACAACCCAGAGGCGAGGCCTCTCCC  98
+                  ||||||||||||||||||||||||||||||||||||||
+Sbjct  193045369  GAGTCAAGGGAAGACAACCCAGAGGCGAGGCCTCTCCC  193045332
+
+
+
+Lambda      K        H
+    1.33    0.621     1.12 
+
+Gapped
+Lambda      K        H
+    1.28    0.460    0.850 
+
+Effective search space used: 231976159822
+
+
+Query= junction1_end::chr1:37946201-37946301
+
+Length=100
+                                                                      Score     E
+Sequences producing significant alignments:                          (Bits)  Value
+
+NC_072398.2 Pan troglodytes isolate AG18354 chromosome 1, NHGRI_m...  180     1e-43
+
+
+>NC_072398.2 Pan troglodytes isolate AG18354 chromosome 1, NHGRI_mPanTro3-v2.1_pri, 
+whole genome shotgun sequence
+Length=231299448
+
+ Score = 180 bits (97),  Expect = 1e-43
+ Identities = 99/100 (99%), Gaps = 0/100 (0%)
+ Strand=Plus/Minus
+
+Query  1          TTCCCAAGGCCAGGGCAGGCTCAGGGCCGCAGTTAGCACAGGAAGGATATGATGACGCAG  60
+                  |||||||||||||||||||||||||||| |||||||||||||||||||||||||||||||
+Sbjct  193045028  TTCCCAAGGCCAGGGCAGGCTCAGGGCCACAGTTAGCACAGGAAGGATATGATGACGCAG  193044969
+
+Query  61         TATTCCCCCTCAGCCAGCGTCTCCTGGATTGCCACAGACT  100
+                  ||||||||||||||||||||||||||||||||||||||||
+Sbjct  193044968  TATTCCCCCTCAGCCAGCGTCTCCTGGATTGCCACAGACT  193044929
+
+
+
+Lambda      K        H
+    1.33    0.621     1.12 
+
+Gapped
+Lambda      K        H
+    1.28    0.460    0.850 
+
+Effective search space used: 231976159822
+
+
+Query= junction2_start::chr1:63407076-63407176
+
+Length=100
+                                                                      Score     E
+Sequences producing significant alignments:                          (Bits)  Value
+
+NC_072398.2 Pan troglodytes isolate AG18354 chromosome 1, NHGRI_m...  185     3e-45
+
+
+>NC_072398.2 Pan troglodytes isolate AG18354 chromosome 1, NHGRI_mPanTro3-v2.1_pri, 
+whole genome shotgun sequence
+Length=231299448
+
+ Score = 185 bits (100),  Expect = 3e-45
+ Identities = 100/100 (100%), Gaps = 0/100 (0%)
+ Strand=Plus/Minus
+
+Query  1          TGCATCTTGCTGTATCCAGGCCTTATTCTTATAGACTATGGACATTTTCAGTATCCTTTA  60
+                  ||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
+Sbjct  167583199  TGCATCTTGCTGTATCCAGGCCTTATTCTTATAGACTATGGACATTTTCAGTATCCTTTA  167583140
+
+Query  61         CTAATGCAGAAATGAAGTCAGTTGCATATTGTGAAATCTA  100
+                  ||||||||||||||||||||||||||||||||||||||||
+Sbjct  167583139  CTAATGCAGAAATGAAGTCAGTTGCATATTGTGAAATCTA  167583100
+
+
+
+Lambda      K        H
+    1.33    0.621     1.12 
+
+Gapped
+Lambda      K        H
+    1.28    0.460    0.850 
+
+Effective search space used: 231976159822
+
+
+Query= junction2_end::chr1:63411095-63411195
+
+Length=100
+                                                                      Score     E
+Sequences producing significant alignments:                          (Bits)  Value
+
+NC_072398.2 Pan troglodytes isolate AG18354 chromosome 1, NHGRI_m...  167     1e-39
+
+
+>NC_072398.2 Pan troglodytes isolate AG18354 chromosome 1, NHGRI_mPanTro3-v2.1_pri, 
+whole genome shotgun sequence
+Length=231299448
+
+ Score = 167 bits (90),  Expect = 1e-39
+ Identities = 97/100 (97%), Gaps = 1/100 (1%)
+ Strand=Plus/Minus
+
+Query  1          CTCTATCTTTTTAAAAGATTATTGAGATAATTTCCTTGACACAGGAACATATATAATTCT  60
+                  |||||||||| |||| ||||||||||||||||||||||||||||||||||||||||||||
+Sbjct  167579197  CTCTATCTTTATAAA-GATTATTGAGATAATTTCCTTGACACAGGAACATATATAATTCT  167579139
+
+Query  61         GTGAGTCTTGGCTTTGCTTTGTGGGGTGTTCTTGGAATAT  100
+                  |||||||||||||||||||||||||||||||||||| |||
+Sbjct  167579138  GTGAGTCTTGGCTTTGCTTTGTGGGGTGTTCTTGGAGTAT  167579099
+
+
+
+Lambda      K        H
+    1.33    0.621     1.12 
+
+Gapped
+Lambda      K        H
+    1.28    0.460    0.850 
+
+Effective search space used: 231976159822
+
+
+Query= junction3_start::chr1:161164562-161164662
+
+Length=100
+                                                                      Score     E
+Sequences producing significant alignments:                          (Bits)  Value
+
+NC_072398.2 Pan troglodytes isolate AG18354 chromosome 1, NHGRI_m...  185     3e-45
+
+
+>NC_072398.2 Pan troglodytes isolate AG18354 chromosome 1, NHGRI_mPanTro3-v2.1_pri, 
+whole genome shotgun sequence
+Length=231299448
+
+ Score = 185 bits (100),  Expect = 3e-45
+ Identities = 100/100 (100%), Gaps = 0/100 (0%)
+ Strand=Plus/Minus
+
+Query  1         AAGTACCAAAAAGTTGACAGTACAAAGATTCCCTCGAATCCTCGTGCTCCATATCCTAAT  60
+                 ||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
+Sbjct  88054459  AAGTACCAAAAAGTTGACAGTACAAAGATTCCCTCGAATCCTCGTGCTCCATATCCTAAT  88054400
+
+Query  61        CTTCAGATTCTTACTTCTCTTAGGATACCTCCCATACATT  100
+                 ||||||||||||||||||||||||||||||||||||||||
+Sbjct  88054399  CTTCAGATTCTTACTTCTCTTAGGATACCTCCCATACATT  88054360
+
+
+
+Lambda      K        H
+    1.33    0.621     1.12 
+
+Gapped
+Lambda      K        H
+    1.28    0.460    0.850 
+
+Effective search space used: 231976159822
+
+
+Query= junction3_end::chr1:161164784-161164884
+
+Length=100
+                                                                      Score     E
+Sequences producing significant alignments:                          (Bits)  Value
+
+NC_072398.2 Pan troglodytes isolate AG18354 chromosome 1, NHGRI_m...  185     3e-45
+
+
+>NC_072398.2 Pan troglodytes isolate AG18354 chromosome 1, NHGRI_mPanTro3-v2.1_pri, 
+whole genome shotgun sequence
+Length=231299448
+
+ Score = 185 bits (100),  Expect = 3e-45
+ Identities = 100/100 (100%), Gaps = 0/100 (0%)
+ Strand=Plus/Minus
+
+Query  1         TTCCCCTCAGAGGCCCACTGCCTCCCAAATGCTCCTTAACCAGGGCTTAGATCTGAATCG  60
+                 ||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
+Sbjct  88054237  TTCCCCTCAGAGGCCCACTGCCTCCCAAATGCTCCTTAACCAGGGCTTAGATCTGAATCG  88054178
+
+Query  61        ATTTTCTGCCTCCCGAGGCTCCATCaaaaaaaGTTCAGTA  100
+                 ||||||||||||||||||||||||||||||||||||||||
+Sbjct  88054177  ATTTTCTGCCTCCCGAGGCTCCATCAAAAAAAGTTCAGTA  88054138
+
+
+
+Lambda      K        H
+    1.33    0.621     1.12 
+
+Gapped
+Lambda      K        H
+    1.28    0.460    0.850 
+
+Effective search space used: 231976159822
+
+
+Query= junction4_start::chr10:95683145-95683245
+
+Length=100
+                                                                      Score     E
+Sequences producing significant alignments:                          (Bits)  Value
+
+NC_072406.2 Pan troglodytes isolate AG18354 chromosome 8, NHGRI_m...  185     3e-45
+
+
+>NC_072406.2 Pan troglodytes isolate AG18354 chromosome 8, NHGRI_mPanTro3-v2.1_pri, 
+whole genome shotgun sequence
+Length=146288486
+
+ Score = 185 bits (100),  Expect = 3e-45
+ Identities = 100/100 (100%), Gaps = 0/100 (0%)
+ Strand=Plus/Plus
+
+Query  1          TGTCTTTTAACAGAGCAACTTCCATTACCCTGGCTCTGTAAGAGGGTCATCCAAGGTGGA  60
+                  ||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
+Sbjct  107794115  TGTCTTTTAACAGAGCAACTTCCATTACCCTGGCTCTGTAAGAGGGTCATCCAAGGTGGA  107794174
+
+Query  61         AAAGTGATGATCAAGGACATCATAACAGaaaaaaaaaGGA  100
+                  ||||||||||||||||||||||||||||||||||||||||
+Sbjct  107794175  AAAGTGATGATCAAGGACATCATAACAGAAAAAAAAAGGA  107794214
+
+
+
+Lambda      K        H
+    1.33    0.621     1.12 
+
+Gapped
+Lambda      K        H
+    1.28    0.460    0.850 
+
+Effective search space used: 231976159822
+
+
+Query= junction4_end::chr10:95683471-95683571
+
+Length=100
+                                                                      Score     E
+Sequences producing significant alignments:                          (Bits)  Value
+
+NC_072406.2 Pan troglodytes isolate AG18354 chromosome 8, NHGRI_m...  185     3e-45
+
+
+>NC_072406.2 Pan troglodytes isolate AG18354 chromosome 8, NHGRI_mPanTro3-v2.1_pri, 
+whole genome shotgun sequence
+Length=146288486
+
+ Score = 185 bits (100),  Expect = 3e-45
+ Identities = 100/100 (100%), Gaps = 0/100 (0%)
+ Strand=Plus/Plus
+
+Query  1          CAGCTTTTCTCATTAGGCTGCAACAGGCCACCCAGCTCTAAAAAGGATACTGAGTAACTT  60
+                  ||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
+Sbjct  107794441  CAGCTTTTCTCATTAGGCTGCAACAGGCCACCCAGCTCTAAAAAGGATACTGAGTAACTT  107794500
+
+Query  61         ATATCATCAGTCAGAGCCAAGAGTGGCTTCCCAACTATAT  100
+                  ||||||||||||||||||||||||||||||||||||||||
+Sbjct  107794501  ATATCATCAGTCAGAGCCAAGAGTGGCTTCCCAACTATAT  107794540
+
+
+
+Lambda      K        H
+    1.33    0.621     1.12 
+
+Gapped
+Lambda      K        H
+    1.28    0.460    0.850 
+
+Effective search space used: 231976159822
+
+
+Query= junction5_start::chr10:110596500-110596600
+
+Length=100
+                                                                      Score     E
+Sequences producing significant alignments:                          (Bits)  Value
+
+NC_072406.2 Pan troglodytes isolate AG18354 chromosome 8, NHGRI_m...  180     1e-43
+
+
+>NC_072406.2 Pan troglodytes isolate AG18354 chromosome 8, NHGRI_mPanTro3-v2.1_pri, 
+whole genome shotgun sequence
+Length=146288486
+
+ Score = 180 bits (97),  Expect = 1e-43
+ Identities = 99/100 (99%), Gaps = 0/100 (0%)
+ Strand=Plus/Plus
+
+Query  1          AGGTGAACTTGAAGCAAAGCTCAATGAAAACCTGCGCAGAAATATTGAAAATATCTTTTT  60
+                  ||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
+Sbjct  122719364  AGGTGAACTTGAAGCAAAGCTCAATGAAAACCTGCGCAGAAATATTGAAAATATCTTTTT  122719423
+
+Query  61         GTTTTGTGCATAGTGATAGATATTGTGGGGGAAGAACTGT  100
+                  |||||||||||| |||||||||||||||||||||||||||
+Sbjct  122719424  GTTTTGTGCATAATGATAGATATTGTGGGGGAAGAACTGT  122719463
+
+
+
+Lambda      K        H
+    1.33    0.621     1.12 
+
+Gapped
+Lambda      K        H
+    1.28    0.460    0.850 
+
+Effective search space used: 231976159822
+
+
+Query= junction5_end::chr10:110598088-110598188
+
+Length=100
+                                                                      Score     E
+Sequences producing significant alignments:                          (Bits)  Value
+
+NC_072406.2 Pan troglodytes isolate AG18354 chromosome 8, NHGRI_m...  185     3e-45
+
+
+>NC_072406.2 Pan troglodytes isolate AG18354 chromosome 8, NHGRI_mPanTro3-v2.1_pri, 
+whole genome shotgun sequence
+Length=146288486
+
+ Score = 185 bits (100),  Expect = 3e-45
+ Identities = 100/100 (100%), Gaps = 0/100 (0%)
+ Strand=Plus/Plus
+
+Query  1          ACATACGATATATTTACAACCTGGAGATAATTTTCCTTAGCCTTGTATATGGATTAATAA  60
+                  ||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
+Sbjct  122720948  ACATACGATATATTTACAACCTGGAGATAATTTTCCTTAGCCTTGTATATGGATTAATAA  122721007
+
+Query  61         TGAAATTGATCAGTTGATGAACCAAATGCAACAGATCGAG  100
+                  ||||||||||||||||||||||||||||||||||||||||
+Sbjct  122721008  TGAAATTGATCAGTTGATGAACCAAATGCAACAGATCGAG  122721047
+
+
+
+Lambda      K        H
+    1.33    0.621     1.12 
+
+Gapped
+Lambda      K        H
+    1.28    0.460    0.850 
+
+Effective search space used: 231976159822
+
+
+Query= junction6_start::chr12:110641577-110641677
+
+Length=100
+                                                                      Score     E
+Sequences producing significant alignments:                          (Bits)  Value
+
+NC_072408.2 Pan troglodytes isolate AG18354 chromosome 10, NHGRI_...  180     1e-43
+
+
+>NC_072408.2 Pan troglodytes isolate AG18354 chromosome 10, NHGRI_mPanTro3-v2.1_pri, 
+whole genome shotgun sequence
+Length=140160335
+
+ Score = 180 bits (97),  Expect = 1e-43
+ Identities = 99/100 (99%), Gaps = 0/100 (0%)
+ Strand=Plus/Plus
+
+Query  1          GGTTATGTCGTGGGGCTCCCATTAGCTGCTGGATTCCAGCCTCATAAGGGATATCCTTTT  60
+                  ||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
+Sbjct  117453982  GGTTATGTCGTGGGGCTCCCATTAGCTGCTGGATTCCAGCCTCATAAGGGATATCCTTTT  117454041
+
+Query  61         TGGTTCTGTAGAGGGTGGATTTATTTCTCTCTCCATGTGC  100
+                  ||||||||||||||||||||||||| ||||||||||||||
+Sbjct  117454042  TGGTTCTGTAGAGGGTGGATTTATTCCTCTCTCCATGTGC  117454081
+
+
+
+Lambda      K        H
+    1.33    0.621     1.12 
+
+Gapped
+Lambda      K        H
+    1.28    0.460    0.850 
+
+Effective search space used: 231976159822
+
+
+Query= junction6_end::chr12:110642198-110642298
+
+Length=100
+                                                                      Score     E
+Sequences producing significant alignments:                          (Bits)  Value
+
+NC_072408.2 Pan troglodytes isolate AG18354 chromosome 10, NHGRI_...  180     1e-43
+
+
+>NC_072408.2 Pan troglodytes isolate AG18354 chromosome 10, NHGRI_mPanTro3-v2.1_pri, 
+whole genome shotgun sequence
+Length=140160335
+
+ Score = 180 bits (97),  Expect = 1e-43
+ Identities = 99/100 (99%), Gaps = 0/100 (0%)
+ Strand=Plus/Plus
+
+Query  1          GAACCAGGCTGCTCTAGCACTAGGCAGTTGTCCCTTAACTGTCTGTGAATGTCTGGGATT  60
+                  |||||||||||||| |||||||||||||||||||||||||||||||||||||||||||||
+Sbjct  117454584  GAACCAGGCTGCTCCAGCACTAGGCAGTTGTCCCTTAACTGTCTGTGAATGTCTGGGATT  117454643
+
+Query  61         ATTCAGACCACAAATAGATATGGACAGCTTACTATTCTTC  100
+                  ||||||||||||||||||||||||||||||||||||||||
+Sbjct  117454644  ATTCAGACCACAAATAGATATGGACAGCTTACTATTCTTC  117454683
+
+
+
+Lambda      K        H
+    1.33    0.621     1.12 
+
+Gapped
+Lambda      K        H
+    1.28    0.460    0.850 
+
+Effective search space used: 231976159822
+
+
+Query= junction7_start::chr13:102872348-102872448
+
+Length=100
+                                                                      Score     E
+Sequences producing significant alignments:                          (Bits)  Value
+
+NC_072412.2 Pan troglodytes isolate AG18354 chromosome 14, NHGRI_...  165     4e-39
+
+
+>NC_072412.2 Pan troglodytes isolate AG18354 chromosome 14, NHGRI_mPanTro3-v2.1_pri, 
+whole genome shotgun sequence
+Length=120149342
+
+ Score = 165 bits (89),  Expect = 4e-39
+ Identities = 97/100 (97%), Gaps = 3/100 (3%)
+ Strand=Plus/Plus
+
+Query  1          TCGAAGGGATCCTTTCTGTGGGGGAAACCTGATCTCGACAAAATTAGAGAATATCCTTTG  60
+                  ||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
+Sbjct  108485445  TCGAAGGGATCCTTTCTGTGGGGGAAACCTGATCTCGACAAAATTAGAGAATATCCTTTG  108485504
+
+Query  61         CTTCTTAAAAGAGAAGGAAACACCTTGTCAAATATGTGTT  100
+                     |||||||||||||||||||||||||||||||||||||
+Sbjct  108485505  ---CTTAAAAGAGAAGGAAACACCTTGTCAAATATGTGTT  108485541
+
+
+
+Lambda      K        H
+    1.33    0.621     1.12 
+
+Gapped
+Lambda      K        H
+    1.28    0.460    0.850 
+
+Effective search space used: 231976159822
+
+
+Query= junction7_end::chr13:102873208-102873308
+
+Length=100
+                                                                      Score     E
+Sequences producing significant alignments:                          (Bits)  Value
+
+NC_072412.2 Pan troglodytes isolate AG18354 chromosome 14, NHGRI_...  180     1e-43
+
+
+>NC_072412.2 Pan troglodytes isolate AG18354 chromosome 14, NHGRI_mPanTro3-v2.1_pri, 
+whole genome shotgun sequence
+Length=120149342
+
+ Score = 180 bits (97),  Expect = 1e-43
+ Identities = 99/100 (99%), Gaps = 0/100 (0%)
+ Strand=Plus/Plus
+
+Query  1          CACTTGTTTAAATATCTTTCAAAATATTTATAAGTCTTAACTGCATGCATATTTTGTCAG  60
+                  ||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
+Sbjct  108486303  CACTTGTTTAAATATCTTTCAAAATATTTATAAGTCTTAACTGCATGCATATTTTGTCAG  108486362
+
+Query  61         CGGTATTTCGGCTGGAACAGAACGAAGACAGATGAATCTC  100
+                  |||||||| |||||||||||||||||||||||||||||||
+Sbjct  108486363  CGGTATTTTGGCTGGAACAGAACGAAGACAGATGAATCTC  108486402
+
+
+
+Lambda      K        H
+    1.33    0.621     1.12 
+
+Gapped
+Lambda      K        H
+    1.28    0.460    0.850 
+
+Effective search space used: 231976159822
+
+
+Query= junction8_start::chr14:58211349-58211449
+
+Length=100
+                                                                      Score     E
+Sequences producing significant alignments:                          (Bits)  Value
+
+NC_072413.2 Pan troglodytes isolate AG18354 chromosome 15, NHGRI_...  185     3e-45
+
+
+>NC_072413.2 Pan troglodytes isolate AG18354 chromosome 15, NHGRI_mPanTro3-v2.1_pri, 
+whole genome shotgun sequence
+Length=104701121
+
+ Score = 185 bits (100),  Expect = 3e-45
+ Identities = 100/100 (100%), Gaps = 0/100 (0%)
+ Strand=Plus/Plus
+
+Query  1         ATTCTGCCATGGTCCTAGATTGTGGATATAGGGAAAGCCTGGTGTTACCCATATCTTTTT  60
+                 ||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
+Sbjct  56202818  ATTCTGCCATGGTCCTAGATTGTGGATATAGGGAAAGCCTGGTGTTACCCATATCTTTTT  56202877
+
+Query  61        TGTCAGCCAGCCACCTTTGCAGTTTTTACTCTACTTTAAC  100
+                 ||||||||||||||||||||||||||||||||||||||||
+Sbjct  56202878  TGTCAGCCAGCCACCTTTGCAGTTTTTACTCTACTTTAAC  56202917
+
+
+
+Lambda      K        H
+    1.33    0.621     1.12 
+
+Gapped
+Lambda      K        H
+    1.28    0.460    0.850 
+
+Effective search space used: 231976159822
+
+
+Query= junction8_end::chr14:58213580-58213680
+
+Length=100
+                                                                      Score     E
+Sequences producing significant alignments:                          (Bits)  Value
+
+NC_072413.2 Pan troglodytes isolate AG18354 chromosome 15, NHGRI_...  174     6e-42
+
+
+>NC_072413.2 Pan troglodytes isolate AG18354 chromosome 15, NHGRI_mPanTro3-v2.1_pri, 
+whole genome shotgun sequence
+Length=104701121
+
+ Score = 174 bits (94),  Expect = 6e-42
+ Identities = 98/100 (98%), Gaps = 0/100 (0%)
+ Strand=Plus/Plus
+
+Query  1         GAAACCACATTTTATCTCCTAAAATAGTAGTATCCTTGACTACTCTATAGATATATGAAG  60
+                 ||||||||||||||||||||||||||||||||||||||||| |||||||||||| |||||
+Sbjct  56205059  GAAACCACATTTTATCTCCTAAAATAGTAGTATCCTTGACTGCTCTATAGATATGTGAAG  56205118
+
+Query  61        GAATCCCAGTTCTAAATTGTTGGGGAGCACTACCCCTAGG  100
+                 ||||||||||||||||||||||||||||||||||||||||
+Sbjct  56205119  GAATCCCAGTTCTAAATTGTTGGGGAGCACTACCCCTAGG  56205158
+
+
+
+Lambda      K        H
+    1.33    0.621     1.12 
+
+Gapped
+Lambda      K        H
+    1.28    0.460    0.850 
+
+Effective search space used: 231976159822
+
+
+Query= junction9_start::chr18:23524124-23524224
+
+Length=100
+                                                                      Score     E
+Sequences producing significant alignments:                          (Bits)  Value
+
+NC_072415.2 Pan troglodytes isolate AG18354 chromosome 17, NHGRI_...  185     3e-45
+
+
+>NC_072415.2 Pan troglodytes isolate AG18354 chromosome 17, NHGRI_mPanTro3-v2.1_pri, 
+whole genome shotgun sequence
+Length=90695042
+
+ Score = 185 bits (100),  Expect = 3e-45
+ Identities = 100/100 (100%), Gaps = 0/100 (0%)
+ Strand=Plus/Plus
+
+Query  1         TGTAGGTCCTGCTGCCGTGACCAGCCAGTCTCCTGTTCCATGTAAACTCTGTATCCTTTA  60
+                 ||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
+Sbjct  33370333  TGTAGGTCCTGCTGCCGTGACCAGCCAGTCTCCTGTTCCATGTAAACTCTGTATCCTTTA  33370392
+
+Query  61        CTAAGGTGTGGCACCGTGCACAACAGGGCAAGTGGTCACC  100
+                 ||||||||||||||||||||||||||||||||||||||||
+Sbjct  33370393  CTAAGGTGTGGCACCGTGCACAACAGGGCAAGTGGTCACC  33370432
+
+
+
+Lambda      K        H
+    1.33    0.621     1.12 
+
+Gapped
+Lambda      K        H
+    1.28    0.460    0.850 
+
+Effective search space used: 231976159822
+
+
+Query= junction9_end::chr18:23524378-23524478
+
+Length=100
+                                                                      Score     E
+Sequences producing significant alignments:                          (Bits)  Value
+
+NC_072415.2 Pan troglodytes isolate AG18354 chromosome 17, NHGRI_...  185     3e-45
+
+
+>NC_072415.2 Pan troglodytes isolate AG18354 chromosome 17, NHGRI_mPanTro3-v2.1_pri, 
+whole genome shotgun sequence
+Length=90695042
+
+ Score = 185 bits (100),  Expect = 3e-45
+ Identities = 100/100 (100%), Gaps = 0/100 (0%)
+ Strand=Plus/Plus
+
+Query  1         TGCTTTTTGTTTTCATCTTTTCCTGGTTTAGAATTTCCTATAACATGTGGATTCTTCATC  60
+                 ||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
+Sbjct  33370587  TGCTTTTTGTTTTCATCTTTTCCTGGTTTAGAATTTCCTATAACATGTGGATTCTTCATC  33370646
+
+Query  61        TTGGATTGTCTTTCAACCTGACATCATTATCAGCGCAAGC  100
+                 ||||||||||||||||||||||||||||||||||||||||
+Sbjct  33370647  TTGGATTGTCTTTCAACCTGACATCATTATCAGCGCAAGC  33370686
+
+
+
+Lambda      K        H
+    1.33    0.621     1.12 
+
+Gapped
+Lambda      K        H
+    1.28    0.460    0.850 
+
+Effective search space used: 231976159822
+
+
+Query= junction10_start::chr2:38582118-38582218
+
+Length=100
+                                                                      Score     E
+Sequences producing significant alignments:                          (Bits)  Value
+
+NC_072410.2 Pan troglodytes isolate AG18354 chromosome 12, NHGRI_...  185     3e-45
+
+
+>NC_072410.2 Pan troglodytes isolate AG18354 chromosome 12, NHGRI_mPanTro3-v2.1_pri, 
+whole genome shotgun sequence
+Length=122853238
+
+ Score = 185 bits (100),  Expect = 3e-45
+ Identities = 100/100 (100%), Gaps = 0/100 (0%)
+ Strand=Plus/Minus
+
+Query  1         CTCCATTGAGTGCTGCTTTAGCTTTCTGGGCACAAAGGACTGATTCAAACATAAGCTCTA  60
+                 ||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
+Sbjct  84210322  CTCCATTGAGTGCTGCTTTAGCTTTCTGGGCACAAAGGACTGATTCAAACATAAGCTCTA  84210263
+
+Query  61        TTAAGGAAATTCGGTTTAAGGTATCTGATACTTAATCATT  100
+                 ||||||||||||||||||||||||||||||||||||||||
+Sbjct  84210262  TTAAGGAAATTCGGTTTAAGGTATCTGATACTTAATCATT  84210223
+
+
+
+Lambda      K        H
+    1.33    0.621     1.12 
+
+Gapped
+Lambda      K        H
+    1.28    0.460    0.850 
+
+Effective search space used: 231976159822
+
+
+Query= junction10_end::chr2:38583790-38583890
+
+Length=100
+                                                                      Score     E
+Sequences producing significant alignments:                          (Bits)  Value
+
+NC_072410.2 Pan troglodytes isolate AG18354 chromosome 12, NHGRI_...  183     1e-44
+
+
+>NC_072410.2 Pan troglodytes isolate AG18354 chromosome 12, NHGRI_mPanTro3-v2.1_pri, 
+whole genome shotgun sequence
+Length=122853238
+
+ Score = 183 bits (99),  Expect = 1e-44
+ Identities = 99/99 (100%), Gaps = 0/99 (0%)
+ Strand=Plus/Minus
+
+Query  2         AAGATCCGTATGAATTACACATCAATAAAAATTTACAAATAAAGGATATTCAACCATTGC  61
+                 ||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
+Sbjct  84208642  AAGATCCGTATGAATTACACATCAATAAAAATTTACAAATAAAGGATATTCAACCATTGC  84208583
+
+Query  62        TTGTATCCCATTTCTCTTGAATATAACAATACGTTGCAC  100
+                 |||||||||||||||||||||||||||||||||||||||
+Sbjct  84208582  TTGTATCCCATTTCTCTTGAATATAACAATACGTTGCAC  84208544
+
+
+
+Lambda      K        H
+    1.33    0.621     1.12 
+
+Gapped
+Lambda      K        H
+    1.28    0.460    0.850 
+
+Effective search space used: 231976159822
+
+
+Query= junction11_start::chr2:85043615-85043715
+
+Length=100
+                                                                      Score     E
+Sequences producing significant alignments:                          (Bits)  Value
+
+NC_072410.2 Pan troglodytes isolate AG18354 chromosome 12, NHGRI_...  180     1e-43
+
+
+>NC_072410.2 Pan troglodytes isolate AG18354 chromosome 12, NHGRI_mPanTro3-v2.1_pri, 
+whole genome shotgun sequence
+Length=122853238
+
+ Score = 180 bits (97),  Expect = 1e-43
+ Identities = 99/100 (99%), Gaps = 0/100 (0%)
+ Strand=Plus/Minus
+
+Query  1         ATGACTTTGCAGCTCATCTTACACTTGAACACAGAGCCCCTAGAGATTTAATATCCTTTT  60
+                 ||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
+Sbjct  37703052  ATGACTTTGCAGCTCATCTTACACTTGAACACAGAGCCCCTAGAGATTTAATATCCTTTT  37702993
+
+Query  61        AAGAGATGACAAGGAAAAGAGTTGTTTGTAATGTTTGTCA  100
+                 |||||||||||||||||||||||||||||| |||||||||
+Sbjct  37702992  AAGAGATGACAAGGAAAAGAGTTGTTTGTACTGTTTGTCA  37702953
+
+
+
+Lambda      K        H
+    1.33    0.621     1.12 
+
+Gapped
+Lambda      K        H
+    1.28    0.460    0.850 
+
+Effective search space used: 231976159822
+
+
+Query= junction11_end::chr2:85046053-85046153
+
+Length=100
+                                                                      Score     E
+Sequences producing significant alignments:                          (Bits)  Value
+
+NC_072410.2 Pan troglodytes isolate AG18354 chromosome 12, NHGRI_...  180     1e-43
+
+
+>NC_072410.2 Pan troglodytes isolate AG18354 chromosome 12, NHGRI_mPanTro3-v2.1_pri, 
+whole genome shotgun sequence
+Length=122853238
+
+ Score = 180 bits (97),  Expect = 1e-43
+ Identities = 99/100 (99%), Gaps = 0/100 (0%)
+ Strand=Plus/Minus
+
+Query  1         TTTTTTCTTTCTGTGAAATACTTTCGtttttttCTTAACTTTTGGGTTATGATGAATCGA  60
+                 |||||| |||||||||||||||||||||||||||||||||||||||||||||||||||||
+Sbjct  37700625  TTTTTTGTTTCTGTGAAATACTTTCGTTTTTTTCTTAACTTTTGGGTTATGATGAATCGA  37700566
+
+Query  61        GTGGTGTTCGACATGTACGTAGAATGTTTCACCCTGGCCG  100
+                 ||||||||||||||||||||||||||||||||||||||||
+Sbjct  37700565  GTGGTGTTCGACATGTACGTAGAATGTTTCACCCTGGCCG  37700526
+
+
+
+Lambda      K        H
+    1.33    0.621     1.12 
+
+Gapped
+Lambda      K        H
+    1.28    0.460    0.850 
+
+Effective search space used: 231976159822
+
+
+Query= junction12_start::chr2:169927355-169927455
+
+Length=100
+                                                                      Score     E
+Sequences producing significant alignments:                          (Bits)  Value
+
+NC_072411.2 Pan troglodytes isolate AG18354 chromosome 13, NHGRI_...  185     3e-45
+
+
+>NC_072411.2 Pan troglodytes isolate AG18354 chromosome 13, NHGRI_mPanTro3-v2.1_pri, 
+whole genome shotgun sequence
+Length=144476839
+
+ Score = 185 bits (100),  Expect = 3e-45
+ Identities = 100/100 (100%), Gaps = 0/100 (0%)
+ Strand=Plus/Plus
+
+Query  1         TAGCCCAGCTGTGTATGAATGACAGGACACACAGTTCATTGCTGGACCTCATATCCTTTT  60
+                 ||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
+Sbjct  71970996  TAGCCCAGCTGTGTATGAATGACAGGACACACAGTTCATTGCTGGACCTCATATCCTTTT  71971055
+
+Query  61        AAAATTTTACTTTCTGTTAGTTGCAGGATCTAAAATAAGT  100
+                 ||||||||||||||||||||||||||||||||||||||||
+Sbjct  71971056  AAAATTTTACTTTCTGTTAGTTGCAGGATCTAAAATAAGT  71971095
+
+
+
+Lambda      K        H
+    1.33    0.621     1.12 
+
+Gapped
+Lambda      K        H
+    1.28    0.460    0.850 
+
+Effective search space used: 231976159822
+
+
+Query= junction12_end::chr2:169928676-169928776
+
+Length=100
+                                                                      Score     E
+Sequences producing significant alignments:                          (Bits)  Value
+
+NC_072411.2 Pan troglodytes isolate AG18354 chromosome 13, NHGRI_...  185     3e-45
+
+
+>NC_072411.2 Pan troglodytes isolate AG18354 chromosome 13, NHGRI_mPanTro3-v2.1_pri, 
+whole genome shotgun sequence
+Length=144476839
+
+ Score = 185 bits (100),  Expect = 3e-45
+ Identities = 100/100 (100%), Gaps = 0/100 (0%)
+ Strand=Plus/Plus
+
+Query  1         ATAAATCTGGCTTTTTGTTACTAATAtttttttCTTGACATATATATCATATTCCAGAAA  60
+                 ||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
+Sbjct  71972315  ATAAATCTGGCTTTTTGTTACTAATATTTTTTTCTTGACATATATATCATATTCCAGAAA  71972374
+
+Query  61        ATCCTAATCCCAAAAGTGGCATTATTCCAGGCAGTTACAG  100
+                 ||||||||||||||||||||||||||||||||||||||||
+Sbjct  71972375  ATCCTAATCCCAAAAGTGGCATTATTCCAGGCAGTTACAG  71972414
+
+
+
+Lambda      K        H
+    1.33    0.621     1.12 
+
+Gapped
+Lambda      K        H
+    1.28    0.460    0.850 
+
+Effective search space used: 231976159822
+
+
+Query= junction13_start::chr22:19065017-19065117
+
+Length=100
+                                                                      Score     E
+Sequences producing significant alignments:                          (Bits)  Value
+
+NC_086016.1 Pan troglodytes isolate AG18354 chromosome 23, NHGRI_...  185     3e-45
+
+
+>NC_086016.1 Pan troglodytes isolate AG18354 chromosome 23, NHGRI_mPanTro3-v2.1_pri, 
+whole genome shotgun sequence
+Length=59520411
+
+ Score = 185 bits (100),  Expect = 3e-45
+ Identities = 100/100 (100%), Gaps = 0/100 (0%)
+ Strand=Plus/Plus
+
+Query  1         GGCCGTGCCTTCGTAGTGGTGCCACCCTGTCGGGCACTTCCCTAGGAAACATAAAGGACA  60
+                 ||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
+Sbjct  21090462  GGCCGTGCCTTCGTAGTGGTGCCACCCTGTCGGGCACTTCCCTAGGAAACATAAAGGACA  21090521
+
+Query  61        GAAGGGGAGTTGTCCCCCAAGTTAGGATCCAGCTCCAAAA  100
+                 ||||||||||||||||||||||||||||||||||||||||
+Sbjct  21090522  GAAGGGGAGTTGTCCCCCAAGTTAGGATCCAGCTCCAAAA  21090561
+
+
+
+Lambda      K        H
+    1.33    0.621     1.12 
+
+Gapped
+Lambda      K        H
+    1.28    0.460    0.850 
+
+Effective search space used: 231976159822
+
+
+Query= junction13_end::chr22:19068049-19068149
+
+Length=100
+                                                                      Score     E
+Sequences producing significant alignments:                          (Bits)  Value
+
+NC_086016.1 Pan troglodytes isolate AG18354 chromosome 23, NHGRI_...  185     3e-45
+
+
+>NC_086016.1 Pan troglodytes isolate AG18354 chromosome 23, NHGRI_mPanTro3-v2.1_pri, 
+whole genome shotgun sequence
+Length=59520411
+
+ Score = 185 bits (100),  Expect = 3e-45
+ Identities = 100/100 (100%), Gaps = 0/100 (0%)
+ Strand=Plus/Plus
+
+Query  1         GTCAGGCTTGCACTCCCCAGTGTCCCAGTCAGGGCAGGTCTGCAACTTACTGCTGAAGCG  60
+                 ||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
+Sbjct  21093482  GTCAGGCTTGCACTCCCCAGTGTCCCAGTCAGGGCAGGTCTGCAACTTACTGCTGAAGCG  21093541
+
+Query  61        AACGGGCTGCGCCACGTTCACCGCGTGGAAGTGCGAAGGG  100
+                 ||||||||||||||||||||||||||||||||||||||||
+Sbjct  21093542  AACGGGCTGCGCCACGTTCACCGCGTGGAAGTGCGAAGGG  21093581
+
+
+
+Lambda      K        H
+    1.33    0.621     1.12 
+
+Gapped
+Lambda      K        H
+    1.28    0.460    0.850 
+
+Effective search space used: 231976159822
+
+
+Query= junction14_start::chr3:13378930-13379030
+
+Length=100
+                                                                      Score     E
+Sequences producing significant alignments:                          (Bits)  Value
+
+NC_086015.1 Pan troglodytes isolate AG18354 chromosome 2, NHGRI_m...  174     6e-42
+
+
+>NC_086015.1 Pan troglodytes isolate AG18354 chromosome 2, NHGRI_mPanTro3-v2.1_pri, 
+whole genome shotgun sequence
+Length=201579334
+
+ Score = 174 bits (94),  Expect = 6e-42
+ Identities = 98/100 (98%), Gaps = 0/100 (0%)
+ Strand=Plus/Plus
+
+Query  1         CACGTAGATAGTGCTGTTGGGTAACCTAGAAGCACCTTGCATGCGAATACCTGAATTTTG  60
+                 |||||||||||||||||||||||||||||| |||||||||||||||||||||||||||| 
+Sbjct  17382017  CACGTAGATAGTGCTGTTGGGTAACCTAGACGCACCTTGCATGCGAATACCTGAATTTTT  17382076
+
+Query  61        AATTAAGGGGCAAGACATATGACAGCAAATAAACCAGCTG  100
+                 ||||||||||||||||||||||||||||||||||||||||
+Sbjct  17382077  AATTAAGGGGCAAGACATATGACAGCAAATAAACCAGCTG  17382116
+
+
+
+Lambda      K        H
+    1.33    0.621     1.12 
+
+Gapped
+Lambda      K        H
+    1.28    0.460    0.850 
+
+Effective search space used: 231976159822
+
+
+Query= junction14_end::chr3:13379512-13379612
+
+Length=100
+                                                                      Score     E
+Sequences producing significant alignments:                          (Bits)  Value
+
+NC_086015.1 Pan troglodytes isolate AG18354 chromosome 2, NHGRI_m...  174     6e-42
+
+
+>NC_086015.1 Pan troglodytes isolate AG18354 chromosome 2, NHGRI_mPanTro3-v2.1_pri, 
+whole genome shotgun sequence
+Length=201579334
+
+ Score = 174 bits (94),  Expect = 6e-42
+ Identities = 98/100 (98%), Gaps = 0/100 (0%)
+ Strand=Plus/Plus
+
+Query  1         AACAGCAGCTCCGCCATGCCTAAGAACACACAAGCCCAAGAAAAGGATATTCCTGTGGCC  60
+                 |||||||||||||| |||||||||||||||| ||||||||||||||||||||||||||||
+Sbjct  17382600  AACAGCAGCTCCGCTATGCCTAAGAACACACCAGCCCAAGAAAAGGATATTCCTGTGGCC  17382659
+
+Query  61        AAGGACGAGGCTGCTCTGTCCCAGCTGCAGTGCAGTGACC  100
+                 ||||||||||||||||||||||||||||||||||||||||
+Sbjct  17382660  AAGGACGAGGCTGCTCTGTCCCAGCTGCAGTGCAGTGACC  17382699
+
+
+
+Lambda      K        H
+    1.33    0.621     1.12 
+
+Gapped
+Lambda      K        H
+    1.28    0.460    0.850 
+
+Effective search space used: 231976159822
+
+
+Query= junction15_start::chr5:1078708-1078808
+
+Length=100
+                                                                      Score     E
+Sequences producing significant alignments:                          (Bits)  Value
+
+NC_072402.2 Pan troglodytes isolate AG18354 chromosome 4, NHGRI_m...  174     6e-42
+
+
+>NC_072402.2 Pan troglodytes isolate AG18354 chromosome 4, NHGRI_mPanTro3-v2.1_pri, 
+whole genome shotgun sequence
+Length=178964043
+
+ Score = 174 bits (94),  Expect = 6e-42
+ Identities = 98/100 (98%), Gaps = 0/100 (0%)
+ Strand=Plus/Plus
+
+Query  1        TAAGACCACGCCTTCAATGCAGGCCCCAAACAGCACAATGCAGGAGAGATCCACAGCCCT  60
+                ||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
+Sbjct  1730076  TAAGACCACGCCTTCAATGCAGGCCCCAAACAGCACAATGCAGGAGAGATCCACAGCCCT  1730135
+
+Query  61       CGTCAAGGAAAGGCAGGTCCGTGGGTGCAGGGTCCTCAGG  100
+                 ||||||||||||| |||||||||||||||||||||||||
+Sbjct  1730136  TGTCAAGGAAAGGCGGGTCCGTGGGTGCAGGGTCCTCAGG  1730175
+
+
+
+Lambda      K        H
+    1.33    0.621     1.12 
+
+Gapped
+Lambda      K        H
+    1.28    0.460    0.850 
+
+Effective search space used: 231976159822
+
+
+Query= junction15_end::chr5:1079347-1079447
+
+Length=100
+                                                                      Score     E
+Sequences producing significant alignments:                          (Bits)  Value
+
+NC_072402.2 Pan troglodytes isolate AG18354 chromosome 4, NHGRI_m...  185     3e-45
+
+
+>NC_072402.2 Pan troglodytes isolate AG18354 chromosome 4, NHGRI_mPanTro3-v2.1_pri, 
+whole genome shotgun sequence
+Length=178964043
+
+ Score = 185 bits (100),  Expect = 3e-45
+ Identities = 100/100 (100%), Gaps = 0/100 (0%)
+ Strand=Plus/Plus
+
+Query  1        CTCCCCCCAGGCAGAGGCTGGAACCCTCGCCTGCACCCCTCCAAGGATACAGATGAAAGA  60
+                ||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
+Sbjct  1730703  CTCCCCCCAGGCAGAGGCTGGAACCCTCGCCTGCACCCCTCCAAGGATACAGATGAAAGA  1730762
+
+Query  61       CGTCGTCACTATGGCCAGGATGGTCCCCGTGGGGATGGAC  100
+                ||||||||||||||||||||||||||||||||||||||||
+Sbjct  1730763  CGTCGTCACTATGGCCAGGATGGTCCCCGTGGGGATGGAC  1730802
+
+
+
+Lambda      K        H
+    1.33    0.621     1.12 
+
+Gapped
+Lambda      K        H
+    1.28    0.460    0.850 
+
+Effective search space used: 231976159822
+
+
+Query= junction16_start::chr5:80672808-80672908
+
+Length=100
+                                                                      Score     E
+Sequences producing significant alignments:                          (Bits)  Value
+
+NC_072402.2 Pan troglodytes isolate AG18354 chromosome 4, NHGRI_m...  185     3e-45
+
+
+>NC_072402.2 Pan troglodytes isolate AG18354 chromosome 4, NHGRI_mPanTro3-v2.1_pri, 
+whole genome shotgun sequence
+Length=178964043
+
+ Score = 185 bits (100),  Expect = 3e-45
+ Identities = 100/100 (100%), Gaps = 0/100 (0%)
+ Strand=Plus/Minus
+
+Query  1         TTCCCGGAAATTGACTGCCCTTTATACAAAATCTACACTTATTGGAGAAGATATCCTTTT  60
+                 ||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
+Sbjct  35387020  TTCCCGGAAATTGACTGCCCTTTATACAAAATCTACACTTATTGGAGAAGATATCCTTTT  35386961
+
+Query  61        TGGACGGGAGTTTTTCTCTTAAATGATACAAGGGCTTTGT  100
+                 ||||||||||||||||||||||||||||||||||||||||
+Sbjct  35386960  TGGACGGGAGTTTTTCTCTTAAATGATACAAGGGCTTTGT  35386921
+
+
+
+Lambda      K        H
+    1.33    0.621     1.12 
+
+Gapped
+Lambda      K        H
+    1.28    0.460    0.850 
+
+Effective search space used: 231976159822
+
+
+Query= junction16_end::chr5:80674932-80675032
+
+Length=100
+                                                                      Score     E
+Sequences producing significant alignments:                          (Bits)  Value
+
+NC_072402.2 Pan troglodytes isolate AG18354 chromosome 4, NHGRI_m...  180     1e-43
+
+
+>NC_072402.2 Pan troglodytes isolate AG18354 chromosome 4, NHGRI_mPanTro3-v2.1_pri, 
+whole genome shotgun sequence
+Length=178964043
+
+ Score = 180 bits (97),  Expect = 1e-43
+ Identities = 99/100 (99%), Gaps = 0/100 (0%)
+ Strand=Plus/Minus
+
+Query  1         ATTAGGATTTAGAATTTAGCATATAATTATTTTTCTTTAATTATTATTAAATGTGAATCC  60
+                 ||| ||||||||||||||||||||||||||||||||||||||||||||||||||||||||
+Sbjct  35384890  ATTCGGATTTAGAATTTAGCATATAATTATTTTTCTTTAATTATTATTAAATGTGAATCC  35384831
+
+Query  61        CCTAATCAAGCTGGATGATGCTGTAAATGTTGATGAGATA  100
+                 ||||||||||||||||||||||||||||||||||||||||
+Sbjct  35384830  CCTAATCAAGCTGGATGATGCTGTAAATGTTGATGAGATA  35384791
+
+
+
+Lambda      K        H
+    1.33    0.621     1.12 
+
+Gapped
+Lambda      K        H
+    1.28    0.460    0.850 
+
+Effective search space used: 231976159822
+
+
+Query= junction17_start::chr5:134816556-134816656
+
+Length=100
+                                                                      Score     E
+Sequences producing significant alignments:                          (Bits)  Value
+
+NC_072402.2 Pan troglodytes isolate AG18354 chromosome 4, NHGRI_m...  185     3e-45
+
+
+>NC_072402.2 Pan troglodytes isolate AG18354 chromosome 4, NHGRI_mPanTro3-v2.1_pri, 
+whole genome shotgun sequence
+Length=178964043
+
+ Score = 185 bits (100),  Expect = 3e-45
+ Identities = 100/100 (100%), Gaps = 0/100 (0%)
+ Strand=Plus/Plus
+
+Query  1          TGGCTCTTAGAATCAATGCCCAGAAGAATTTGGGCATCGAGTCTCAGGTATTAAGTAATT  60
+                  ||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
+Sbjct  132567338  TGGCTCTTAGAATCAATGCCCAGAAGAATTTGGGCATCGAGTCTCAGGTATTAAGTAATT  132567397
+
+Query  61         TGTTCCAAGTCTCAGTCAATACTTTTAAGAAGTTCTTTGA  100
+                  ||||||||||||||||||||||||||||||||||||||||
+Sbjct  132567398  TGTTCCAAGTCTCAGTCAATACTTTTAAGAAGTTCTTTGA  132567437
+
+
+
+Lambda      K        H
+    1.33    0.621     1.12 
+
+Gapped
+Lambda      K        H
+    1.28    0.460    0.850 
+
+Effective search space used: 231976159822
+
+
+Query= junction17_end::chr5:134817445-134817545
+
+Length=100
+                                                                      Score     E
+Sequences producing significant alignments:                          (Bits)  Value
+
+NC_072402.2 Pan troglodytes isolate AG18354 chromosome 4, NHGRI_m...  185     3e-45
+
+
+>NC_072402.2 Pan troglodytes isolate AG18354 chromosome 4, NHGRI_mPanTro3-v2.1_pri, 
+whole genome shotgun sequence
+Length=178964043
+
+ Score = 185 bits (100),  Expect = 3e-45
+ Identities = 100/100 (100%), Gaps = 0/100 (0%)
+ Strand=Plus/Plus
+
+Query  1          TCTTGTCTCTGCCCTCATTTGAGATTTAACTAAGTCTTCTTTAACTACAGGATGTGATGC  60
+                  ||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
+Sbjct  132568228  TCTTGTCTCTGCCCTCATTTGAGATTTAACTAAGTCTTCTTTAACTACAGGATGTGATGC  132568287
+
+Query  61         AGCAGGCCACCAATGCAATTCTTAGGGGTGGCACCATTCT  100
+                  ||||||||||||||||||||||||||||||||||||||||
+Sbjct  132568288  AGCAGGCCACCAATGCAATTCTTAGGGGTGGCACCATTCT  132568327
+
+
+
+Lambda      K        H
+    1.33    0.621     1.12 
+
+Gapped
+Lambda      K        H
+    1.28    0.460    0.850 
+
+Effective search space used: 231976159822
+
+
+Query= junction18_start::chr5:140659784-140659884
+
+Length=100
+                                                                      Score     E
+Sequences producing significant alignments:                          (Bits)  Value
+
+NC_072402.2 Pan troglodytes isolate AG18354 chromosome 4, NHGRI_m...  180     1e-43
+NC_072410.2 Pan troglodytes isolate AG18354 chromosome 12, NHGRI_...  93.5    2e-17
+
+
+>NC_072402.2 Pan troglodytes isolate AG18354 chromosome 4, NHGRI_mPanTro3-v2.1_pri, 
+whole genome shotgun sequence
+Length=178964043
+
+ Score = 180 bits (97),  Expect = 1e-43
+ Identities = 99/100 (99%), Gaps = 0/100 (0%)
+ Strand=Plus/Plus
+
+Query  1          TCCATCAATGAAAAGTTTGCTGGGTCTGCTGGCTGGGAAGGCACAGAATCATATCCTTTA  60
+                  ||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
+Sbjct  138375031  TCCATCAATGAAAAGTTTGCTGGGTCTGCTGGCTGGGAAGGCACAGAATCATATCCTTTA  138375090
+
+Query  61         TTTTAATACGTTCCTGGGTTCCAGAGAACTGGTCTCTTTA  100
+                  ||||||||||||||||||||||| ||||||||||||||||
+Sbjct  138375091  TTTTAATACGTTCCTGGGTTCCACAGAACTGGTCTCTTTA  138375130
+
+
+>NC_072410.2 Pan troglodytes isolate AG18354 chromosome 12, NHGRI_mPanTro3-v2.1_pri, 
+whole genome shotgun sequence
+Length=122853238
+
+ Score = 93.5 bits (50),  Expect = 2e-17
+ Identities = 50/50 (100%), Gaps = 0/50 (0%)
+ Strand=Plus/Plus
+
+Query  1         TCCATCAATGAAAAGTTTGCTGGGTCTGCTGGCTGGGAAGGCACAGAATC  50
+                 ||||||||||||||||||||||||||||||||||||||||||||||||||
+Sbjct  64228684  TCCATCAATGAAAAGTTTGCTGGGTCTGCTGGCTGGGAAGGCACAGAATC  64228733
+
+
+
+Lambda      K        H
+    1.33    0.621     1.12 
+
+Gapped
+Lambda      K        H
+    1.28    0.460    0.850 
+
+Effective search space used: 231976159822
+
+
+Query= junction18_end::chr5:140660064-140660164
+
+Length=100
+                                                                      Score     E
+Sequences producing significant alignments:                          (Bits)  Value
+
+NC_072402.2 Pan troglodytes isolate AG18354 chromosome 4, NHGRI_m...  180     1e-43
+
+
+>NC_072402.2 Pan troglodytes isolate AG18354 chromosome 4, NHGRI_mPanTro3-v2.1_pri, 
+whole genome shotgun sequence
+Length=178964043
+
+ Score = 180 bits (97),  Expect = 1e-43
+ Identities = 99/100 (99%), Gaps = 0/100 (0%)
+ Strand=Plus/Plus
+
+Query  1          TTACAGCAATAGGTAGAATCCTGTGTAGTGTTTTCTTTAACATAGCATATGCTGAAGAAG  60
+                  |||||||||||||||||||||||| |||||||||||||||||||||||||||||||||||
+Sbjct  138375311  TTACAGCAATAGGTAGAATCCTGTCTAGTGTTTTCTTTAACATAGCATATGCTGAAGAAG  138375370
+
+Query  61         CCAGAAGACAAAAAGCAGCTGGGAGATTTCTTTGGCATGT  100
+                  ||||||||||||||||||||||||||||||||||||||||
+Sbjct  138375371  CCAGAAGACAAAAAGCAGCTGGGAGATTTCTTTGGCATGT  138375410
+
+
+
+Lambda      K        H
+    1.33    0.621     1.12 
+
+Gapped
+Lambda      K        H
+    1.28    0.460    0.850 
+
+Effective search space used: 231976159822
+
+
+Query= junction19_start::chr6:143432561-143432661
+
+Length=100
+                                                                      Score     E
+Sequences producing significant alignments:                          (Bits)  Value
+
+NC_072403.2 Pan troglodytes isolate AG18354 chromosome 5, NHGRI_m...  185     3e-45
+
+
+>NC_072403.2 Pan troglodytes isolate AG18354 chromosome 5, NHGRI_mPanTro3-v2.1_pri, 
+whole genome shotgun sequence
+Length=183320697
+
+ Score = 185 bits (100),  Expect = 3e-45
+ Identities = 100/100 (100%), Gaps = 0/100 (0%)
+ Strand=Plus/Plus
+
+Query  1          ACAACCACCAAATCGTTCATTCTGACAGCCATATACAACCAGCGGGATTTATAAGACAGA  60
+                  ||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
+Sbjct  155293650  ACAACCACCAAATCGTTCATTCTGACAGCCATATACAACCAGCGGGATTTATAAGACAGA  155293709
+
+Query  61         ATTAAGGTCCTGCATAGAATGTACATTTCAAGTATGTATC  100
+                  ||||||||||||||||||||||||||||||||||||||||
+Sbjct  155293710  ATTAAGGTCCTGCATAGAATGTACATTTCAAGTATGTATC  155293749
+
+
+
+Lambda      K        H
+    1.33    0.621     1.12 
+
+Gapped
+Lambda      K        H
+    1.28    0.460    0.850 
+
+Effective search space used: 231976159822
+
+
+Query= junction19_end::chr6:143433780-143433880
+
+Length=100
+                                                                      Score     E
+Sequences producing significant alignments:                          (Bits)  Value
+
+NC_072403.2 Pan troglodytes isolate AG18354 chromosome 5, NHGRI_m...  180     1e-43
+NC_072404.2 Pan troglodytes isolate AG18354 chromosome 6, NHGRI_m...  154     8e-36
+
+
+>NC_072403.2 Pan troglodytes isolate AG18354 chromosome 5, NHGRI_mPanTro3-v2.1_pri, 
+whole genome shotgun sequence
+Length=183320697
+
+ Score = 180 bits (97),  Expect = 1e-43
+ Identities = 99/100 (99%), Gaps = 0/100 (0%)
+ Strand=Plus/Plus
+
+Query  1          CTTGTTCACACGAATGGTACGATACATTAACTCATGAAGTCAAAGGATACTCATCAGGCG  60
+                  |||||||||||||||||||| |||||||||||||||||||||||||||||||||||||||
+Sbjct  155294868  CTTGTTCACACGAATGGTACAATACATTAACTCATGAAGTCAAAGGATACTCATCAGGCG  155294927
+
+Query  61         GAGAGCAGCTGCACACATAATGCACGGCTCCACAGTGACA  100
+                  ||||||||||||||||||||||||||||||||||||||||
+Sbjct  155294928  GAGAGCAGCTGCACACATAATGCACGGCTCCACAGTGACA  155294967
+
+
+>NC_072404.2 Pan troglodytes isolate AG18354 chromosome 6, NHGRI_mPanTro3-v2.1_pri, 
+whole genome shotgun sequence
+Length=174648847
+
+ Score = 154 bits (83),  Expect = 8e-36
+ Identities = 93/98 (95%), Gaps = 0/98 (0%)
+ Strand=Plus/Minus
+
+Query  3          TGTTCACACGAATGGTACGATACATTAACTCATGAAGTCAAAGGATACTCATCAGGCGGA  62
+                  |||||||| ||||||||| | ||||||||||||||||||||||||||||||||||| |||
+Sbjct  126786075  TGTTCACATGAATGGTACAAGACATTAACTCATGAAGTCAAAGGATACTCATCAGGTGGA  126786016
+
+Query  63         GAGCAGCTGCACACATAATGCACGGCTCCACAGTGACA  100
+                  ||||||||||||||||||||||| ||||||||||||||
+Sbjct  126786015  GAGCAGCTGCACACATAATGCACAGCTCCACAGTGACA  126785978
+
+
+
+Lambda      K        H
+    1.33    0.621     1.12 
+
+Gapped
+Lambda      K        H
+    1.28    0.460    0.850 
+
+Effective search space used: 231976159822
+
+
+Query= junction20_start::chr7:100887809-100887909
+
+Length=100
+                                                                      Score     E
+Sequences producing significant alignments:                          (Bits)  Value
+
+NC_072404.2 Pan troglodytes isolate AG18354 chromosome 6, NHGRI_m...  180     1e-43
+
+
+>NC_072404.2 Pan troglodytes isolate AG18354 chromosome 6, NHGRI_mPanTro3-v2.1_pri, 
+whole genome shotgun sequence
+Length=174648847
+
+ Score = 180 bits (97),  Expect = 1e-43
+ Identities = 99/100 (99%), Gaps = 0/100 (0%)
+ Strand=Plus/Plus
+
+Query  1          CCCAGCTCTGCCTGAGATCAAGCCAGCCCAGCCACCTGGCCCCGCCCAGAGTAAGATACG  60
+                  |||||||||||||||||||||||||||||||||||||||||| |||||||||||||||||
+Sbjct  110349361  CCCAGCTCTGCCTGAGATCAAGCCAGCCCAGCCACCTGGCCCTGCCCAGAGTAAGATACG  110349420
+
+Query  61         ATCCATGAAGGTCGCATGTGCCCTCTTCCTTGACTACCCA  100
+                  ||||||||||||||||||||||||||||||||||||||||
+Sbjct  110349421  ATCCATGAAGGTCGCATGTGCCCTCTTCCTTGACTACCCA  110349460
+
+
+
+Lambda      K        H
+    1.33    0.621     1.12 
+
+Gapped
+Lambda      K        H
+    1.28    0.460    0.850 
+
+Effective search space used: 231976159822
+
+
+Query= junction20_end::chr7:100887991-100888091
+
+Length=100
+                                                                      Score     E
+Sequences producing significant alignments:                          (Bits)  Value
+
+NC_072404.2 Pan troglodytes isolate AG18354 chromosome 6, NHGRI_m...  180     1e-43
+
+
+>NC_072404.2 Pan troglodytes isolate AG18354 chromosome 6, NHGRI_mPanTro3-v2.1_pri, 
+whole genome shotgun sequence
+Length=174648847
+
+ Score = 180 bits (97),  Expect = 1e-43
+ Identities = 99/100 (99%), Gaps = 0/100 (0%)
+ Strand=Plus/Plus
+
+Query  1          CCGTATccccctccccgcccccGCAGTAATTCATGTCCCTGTCCGTGTTGTACTCCCCCC  60
+                  ||||||||||||||||||||||||||||||||||||||||||| ||||||||||||||||
+Sbjct  110349543  CCGTATCCCCCTCCCCGCCCCCGCAGTAATTCATGTCCCTGTCTGTGTTGTACTCCCCCC  110349602
+
+Query  61         AGGTTTGACCCCAGGACTCCCCTACCCACACCAGACTCCC  100
+                  ||||||||||||||||||||||||||||||||||||||||
+Sbjct  110349603  AGGTTTGACCCCAGGACTCCCCTACCCACACCAGACTCCC  110349642
+
+
+
+Lambda      K        H
+    1.33    0.621     1.12 
+
+Gapped
+Lambda      K        H
+    1.28    0.460    0.850 
+
+Effective search space used: 231976159822
+
+
+Query= junction21_start::chrX:120546566-120546666
+
+Length=100
+                                                                      Score     E
+Sequences producing significant alignments:                          (Bits)  Value
+
+NC_072421.2 Pan troglodytes isolate AG18354 chromosome X, NHGRI_m...  180     1e-43
+
+
+>NC_072421.2 Pan troglodytes isolate AG18354 chromosome X, NHGRI_mPanTro3-v2.1_pri, 
+whole genome shotgun sequence
+Length=153896354
+
+ Score = 180 bits (97),  Expect = 1e-43
+ Identities = 99/100 (99%), Gaps = 0/100 (0%)
+ Strand=Plus/Plus
+
+Query  1          GCCAGCATCTATCAATCTTCTTTaaaaaaaGAACGCTATCCAATGAATCCCTGAAACATA  60
+                  ||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
+Sbjct  118157586  GCCAGCATCTATCAATCTTCTTTAAAAAAAGAACGCTATCCAATGAATCCCTGAAACATA  118157645
+
+Query  61         TGTTAAGGATATTTTAAAGCGTTTGGTACAAGTCATATGT  100
+                  |||||||||||| |||||||||||||||||||||||||||
+Sbjct  118157646  TGTTAAGGATATCTTAAAGCGTTTGGTACAAGTCATATGT  118157685
+
+
+
+Lambda      K        H
+    1.33    0.621     1.12 
+
+Gapped
+Lambda      K        H
+    1.28    0.460    0.850 
+
+Effective search space used: 231976159822
+
+
+Query= junction21_end::chrX:120547085-120547185
+
+Length=100
+                                                                      Score     E
+Sequences producing significant alignments:                          (Bits)  Value
+
+NC_072421.2 Pan troglodytes isolate AG18354 chromosome X, NHGRI_m...  185     3e-45
+
+
+>NC_072421.2 Pan troglodytes isolate AG18354 chromosome X, NHGRI_mPanTro3-v2.1_pri, 
+whole genome shotgun sequence
+Length=153896354
+
+ Score = 185 bits (100),  Expect = 3e-45
+ Identities = 100/100 (100%), Gaps = 0/100 (0%)
+ Strand=Plus/Plus
+
+Query  1          ACAGAGAGGAAGACAAAACTATTCACGATTTTTTGTTTTAAAAAGGATATTCTCTGAATT  60
+                  ||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
+Sbjct  118158105  ACAGAGAGGAAGACAAAACTATTCACGATTTTTTGTTTTAAAAAGGATATTCTCTGAATT  118158164
+
+Query  61         GATGAATCTGTGCTTTGATGTGATCTTCGCAGATCTGTCT  100
+                  ||||||||||||||||||||||||||||||||||||||||
+Sbjct  118158165  GATGAATCTGTGCTTTGATGTGATCTTCGCAGATCTGTCT  118158204
+
+
+
+Lambda      K        H
+    1.33    0.621     1.12 
+
+Gapped
+Lambda      K        H
+    1.28    0.460    0.850 
+
+Effective search space used: 231976159822
+
+
+  Database: data/refs/mPanTro3-v2.0.fa
+    Posted date:  Nov 6, 2026  11:25 PM
+  Number of letters in database: 3,177,756,316
+  Number of sequences in database:  26
+
+
+
+Matrix: blastn matrix 1 -2
+Gap Penalties: Existence: 0, Extension: 2.5
